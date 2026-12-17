@@ -21,7 +21,26 @@ interface GitHubRepo {
 
 interface GitHubInstallation {
   id: number;
+  account?: {
+    login?: string;
+    type?: string;
+  };
   permissions?: Record<string, string>;
+}
+
+function resolveMentionHandle(
+  installation: GitHubInstallation,
+  callerLogin: string,
+  explicitMention?: string,
+): string {
+  if (explicitMention) return explicitMention;
+  const accountLogin = installation.account?.login?.trim();
+  const accountType = installation.account?.type;
+  // GitHub @mentions ping personal user accounts; if an Organization owns the installation, fall back to the caller.
+  if (accountLogin && accountType !== 'Organization') {
+    return `@${accountLogin}`;
+  }
+  return `@${callerLogin}`;
 }
 
 interface GitHubAccessTokenResponse {
@@ -178,6 +197,9 @@ export async function checkInstallationStatus(
   const appJwt = await createAppJwt(appId, privateKey);
   const installation = await resolveInstallation(appJwt, owner, name, env, fetchImpl);
   const links = getAppLinks(env);
+  const installedBy = installation.account?.login?.trim() || null;
+  const accountType = installation.account?.type ?? null;
+  const defaultMention = resolveMentionHandle(installation, caller.login);
 
   return {
     ok: true,
@@ -185,6 +207,9 @@ export async function checkInstallationStatus(
     requestedBy: caller.login,
     installed: true,
     installationId: installation.id,
+    installedBy,
+    accountType,
+    defaultMention,
     permissions: installation.permissions ?? {},
     ...links,
   };
@@ -224,10 +249,12 @@ export async function createPullRequestAsBot(
   }
 
   const installationToken = tokenRes.data.token;
+  const installedBy = installation.account?.login?.trim() || null;
+  const mentionHandle = resolveMentionHandle(installation, caller.login, payload.mention);
   const formattedBody = formatPrBody({
     body: payload.body,
     issue: payload.issue,
-    mention: payload.mention,
+    mention: mentionHandle,
   });
 
   const prRes = await githubRequest<GitHubPullRequest & GitHubErrorPayload>(
@@ -264,6 +291,8 @@ export async function createPullRequestAsBot(
         prUrl: existing.html_url,
         author: existing.user?.login ?? `${env.APP_SLUG || 'pphat'}[bot]`,
         requestedBy: caller.login,
+        installedBy,
+        mentioned: mentionHandle,
         head: payload.head,
         base: payload.base,
       };
@@ -292,6 +321,8 @@ export async function createPullRequestAsBot(
     prUrl: prRes.data.html_url,
     author: prRes.data.user?.login ?? `${env.APP_SLUG || 'pphat'}[bot]`,
     requestedBy: caller.login,
+    installedBy,
+    mentioned: mentionHandle,
     head: payload.head,
     base: payload.base,
   };

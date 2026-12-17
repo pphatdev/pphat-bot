@@ -7,13 +7,14 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
 1. The caller passes their own GitHub token (`Authorization: Bearer <token>`, e.g. from `gh auth token`).
 2. `pphat-bot` verifies the caller via `GET /user` and checks `GET /repos/{owner}/{repo}` to confirm the caller has `push`, `maintain`, or `admin` permission on the target repository.
 3. `pphat-bot` signs an `RS256` JWT using Web Crypto (`crypto.subtle`) and verifies `GET /repos/{owner}/{repo}/installation` (`pull_requests: write`). If the app is not installed yet, it returns `422 APP_NOT_INSTALLED` along with `https://github.com/apps/pphat/installations/new`.
-4. `pphat-bot` mints a short-lived, repository-scoped installation token (`pull_requests: write`) and opens the PR as `pphat[bot]`.
+4. `pphat-bot` inspects who installed the app (`installation.account.login`) and automatically `@mentions` that user (or the caller if installed on an Organization, unless `mention` is explicitly provided).
+5. `pphat-bot` mints a short-lived, repository-scoped installation token (`pull_requests: write`) and opens the PR as `pphat[bot]`.
 
 ## Endpoints
 
 - `GET /` — Service info and app links
 - `GET /health` — Readiness check (`{ ok: true, configured: boolean }`)
-- `GET /api/installation?repo=owner/repo` — Check caller access and `pphat` App installation status
+- `GET /api/installation?repo=owner/repo` — Check caller access, app installation status, `installedBy`, and `defaultMention`
 - `POST /api/pulls` — Create a PR as `pphat[bot]`
 
 ### `POST /api/pulls` Payload
@@ -30,6 +31,8 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
   "draft": false
 }
 ```
+
+`mention` is optional — when omitted, `pphat-bot` automatically mentions the GitHub account that installed the app on that repository (`installation.account.login`).
 
 ## Setup & Deployment
 

@@ -114,7 +114,11 @@ describe('pphat-bot Worker routes', () => {
       'GET /repos/pphatdev/pphat.me': () =>
         json({ full_name: 'pphatdev/pphat.me', default_branch: 'master', permissions: { push: true } }),
       'GET /repos/pphatdev/pphat.me/installation': () =>
-        json({ id: 777, permissions: { pull_requests: 'write', metadata: 'read' } }),
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { pull_requests: 'write', metadata: 'read' },
+        }),
       'POST /app/installations/777/access_tokens': (init) => {
         capturedTokenScope = JSON.parse(String(init?.body || '{}'));
         return json({ token: 'ghs_install_token' }, 201);
@@ -148,7 +152,6 @@ describe('pphat-bot Worker routes', () => {
           head: 'fix/mobile-nav',
           base: 'master',
           issue: 55,
-          mention: '@pphatdev',
         }),
       }),
       env,
@@ -165,6 +168,8 @@ describe('pphat-bot Worker routes', () => {
       prUrl: 'https://github.com/pphatdev/pphat.me/pull/222',
       author: 'pphat[bot]',
       requestedBy: 'alice',
+      installedBy: 'pphatdev',
+      mentioned: '@pphatdev',
       head: 'fix/mobile-nav',
       base: 'master',
     });
@@ -174,6 +179,117 @@ describe('pphat-bot Worker routes', () => {
       permissions: { pull_requests: 'write' },
     });
     expect(capturedPrBody).toBe('@pphatdev\n\nFixed mobile navbar z-index.\n\nCloses #55');
+  });
+
+  it('auto-mentions the installer account on any other repo when mention is omitted', async () => {
+    const env = createTestEnv();
+    let capturedPrBody = '';
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'contributor' }),
+      'GET /repos/bob/cool-app': () =>
+        json({ full_name: 'bob/cool-app', default_branch: 'main', permissions: { push: true } }),
+      'GET /repos/bob/cool-app/installation': () =>
+        json({
+          id: 888,
+          account: { login: 'bob', type: 'User' },
+          permissions: { pull_requests: 'write' },
+        }),
+      'POST /app/installations/888/access_tokens': () => json({ token: 'ghs_bob_token' }, 201),
+      'POST /repos/bob/cool-app/pulls': (init) => {
+        const parsed = JSON.parse(String(init?.body || '{}')) as { body: string };
+        capturedPrBody = parsed.body;
+        return json(
+          {
+            number: 10,
+            html_url: 'https://github.com/bob/cool-app/pull/10',
+            user: { login: 'pphat[bot]' },
+          },
+          201,
+        );
+      },
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/pulls', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ghu_contrib',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          repo: 'bob/cool-app',
+          title: 'feat: add feature',
+          body: 'Implemented feature.',
+          head: 'feat/add',
+          base: 'main',
+          issue: 4,
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.installedBy).toBe('bob');
+    expect(body.mentioned).toBe('@bob');
+    expect(capturedPrBody).toBe('@bob\n\nImplemented feature.\n\nCloses #4');
+  });
+
+  it('falls back to caller handle when installed on an Organization and no explicit mention is provided', async () => {
+    const env = createTestEnv();
+    let capturedPrBody = '';
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'dev-user' }),
+      'GET /repos/acme-org/web': () =>
+        json({ full_name: 'acme-org/web', default_branch: 'main', permissions: { push: true } }),
+      'GET /repos/acme-org/web/installation': () =>
+        json({
+          id: 999,
+          account: { login: 'acme-org', type: 'Organization' },
+          permissions: { pull_requests: 'write' },
+        }),
+      'POST /app/installations/999/access_tokens': () => json({ token: 'ghs_org_token' }, 201),
+      'POST /repos/acme-org/web/pulls': (init) => {
+        const parsed = JSON.parse(String(init?.body || '{}')) as { body: string };
+        capturedPrBody = parsed.body;
+        return json(
+          {
+            number: 3,
+            html_url: 'https://github.com/acme-org/web/pull/3',
+            user: { login: 'pphat[bot]' },
+          },
+          201,
+        );
+      },
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/pulls', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ghu_dev',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          repo: 'acme-org/web',
+          title: 'fix: org fallback',
+          body: 'Fixed issue.',
+          head: 'fix/org',
+          base: 'main',
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.installedBy).toBe('acme-org');
+    expect(body.mentioned).toBe('@dev-user');
+    expect(capturedPrBody).toBe('@dev-user\n\nFixed issue.');
   });
 
   it('enforces ALLOWED_OWNERS when configured', async () => {
