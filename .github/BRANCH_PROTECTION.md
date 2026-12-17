@@ -22,6 +22,7 @@ rule and the command that applies it.
 | Force pushes | blocked | History of a deployed branch should not move. |
 | Deletions | blocked | — |
 | Enforced for admins | yes | A gate the owner routinely steps over is not a gate. |
+| Signed commits | required | Applied by a second call, see below. Every commit on `main` carries a signature GitHub can verify. |
 
 `Workers Builds: pphat-bot` is deliberately **not** required: it is the
 deploying system, it reports after its own build, and a Cloudflare-side outage
@@ -34,12 +35,23 @@ gh api --method PUT repos/pphatdev/pphat-bot/branches/main/protection \
   --input .github/branch-protection.json
 ```
 
+Signed commits are a separate endpoint, not a field of the payload above:
+
+```bash
+gh api --method POST \
+  repos/pphatdev/pphat-bot/branches/main/protection/required_signatures
+```
+
 Then confirm:
 
 ```bash
 gh api repos/pphatdev/pphat-bot/branches/main/protection \
-  --jq '{checks: .required_status_checks.contexts, admins: .enforce_admins.enabled}'
+  --jq '{checks: .required_status_checks.contexts, admins: .enforce_admins.enabled, signatures: .required_signatures.enabled}'
 ```
+
+> [!NOTE]
+> Turn signing on locally *before* requiring it, or the next push to a branch is
+> rejected. See [Signing your commits](CONTRIBUTING.md#signing-your-commits).
 
 ## If you'd rather not gate merges
 
