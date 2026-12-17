@@ -178,7 +178,101 @@ describe('pphat-bot Worker routes', () => {
       repositories: ['pphat.me'],
       permissions: { pull_requests: 'write' },
     });
+    // The installation grants no contents access, so none is requested.
     expect(capturedPrBody).toBe('@pphatdev\n\nFixed mobile navbar z-index.\n\nCloses #55');
+  });
+
+  it('requests contents: read for pull requests so private repo refs resolve', async () => {
+    const env = createTestEnv();
+    let capturedTokenScope: unknown = null;
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'alice' }),
+      'GET /repos/pphatdev/secret-repo': () =>
+        json({ full_name: 'pphatdev/secret-repo', default_branch: 'main', permissions: { push: true }, private: true }),
+      'GET /repos/pphatdev/secret-repo/installation': () =>
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { pull_requests: 'write', contents: 'read', metadata: 'read' },
+        }),
+      'POST /app/installations/777/access_tokens': (init) => {
+        capturedTokenScope = JSON.parse(String(init?.body || '{}'));
+        return json({ token: 'ghs_install_token' }, 201);
+      },
+      'POST /repos/pphatdev/secret-repo/pulls': () =>
+        json({ number: 9, html_url: 'https://github.com/pphatdev/secret-repo/pull/9', user: { login: 'pphat[bot]' } }, 201),
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/pulls', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ghu_alice', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          repo: 'pphatdev/secret-repo',
+          title: 'fix: private repo',
+          body: 'Body',
+          head: 'fix/branch',
+          base: 'main',
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(201);
+    expect(capturedTokenScope).toEqual({
+      repositories: ['secret-repo'],
+      permissions: { pull_requests: 'write', contents: 'read' },
+    });
+  });
+
+  it('surfaces GitHub validation details instead of a bare "Validation Failed"', async () => {
+    const env = createTestEnv();
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'alice' }),
+      'GET /repos/pphatdev/pphat.me': () =>
+        json({ full_name: 'pphatdev/pphat.me', default_branch: 'main', permissions: { push: true } }),
+      'GET /repos/pphatdev/pphat.me/installation': () =>
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { pull_requests: 'write', metadata: 'read' },
+        }),
+      'POST /app/installations/777/access_tokens': () => json({ token: 'ghs_install_token' }, 201),
+      'POST /repos/pphatdev/pphat.me/pulls': () =>
+        json(
+          {
+            message: 'Validation Failed',
+            errors: [{ resource: 'PullRequest', field: 'head', code: 'invalid' }],
+          },
+          422,
+        ),
+      'GET /repos/pphatdev/pphat.me/pulls': () => json([]),
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/pulls', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ghu_alice', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          repo: 'pphatdev/pphat.me',
+          title: 'fix: nope',
+          body: 'Body',
+          head: 'missing/branch',
+          base: 'main',
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.error).toBe('GITHUB_VALIDATION_FAILED');
+    expect(body.message).toBe('Validation Failed (head: invalid)');
+    expect(JSON.stringify(body)).not.toContain('ghs_install_token');
   });
 
   it('auto-mentions the installer account on any other repo when mention is omitted', async () => {

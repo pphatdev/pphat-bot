@@ -51,7 +51,8 @@ Checked on every pull request, in this order:
    verified *before* any installation token is minted? No new path may skip it.
 3. **Token scope.** Installation tokens stay single-repository and request only
    what the route needs — `issues: write` for `/api/issues` and `/api/comments`,
-   `pull_requests: write` for `/api/pulls`. Never both when one will do.
+   `pull_requests: write` for `/api/pulls`, which also needs `contents: read`
+   to resolve refs on a private repository. Never more than the route uses.
 4. **Error contract.** New failure modes return a stable `error` code and an
    actionable message, not a bare 500, and land in
    [ERROR_CODES.md](ERROR_CODES.md).
