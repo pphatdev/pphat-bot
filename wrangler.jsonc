@@ -36,13 +36,18 @@
     "observability": {
       "enabled": true
     }
-  }
-  // Optional: attach a custom domain once configured in Cloudflare DNS:
-  // ,"routes": [{ "pattern": "bot.pphat.me", "custom_domain": true }]
+  },
+
+  // The custom domain the GitHub App and its Marketplace webhook point at.
+  // Declared here, not only in the dashboard: config is the source of truth at
+  // deploy time, so a route that lives only in the dashboard can drift away
+  // from what this file says is serving the domain.
+  "routes": [{ "pattern": "bot.pphat.me", "custom_domain": true }]
   //
   // Required Worker secrets (set via `npx wrangler secret put <NAME>`):
   // - PPHAT_APP_ID
   // - PPHAT_APP_PRIVATE_KEY
+  // - MARKETPLACE_WEBHOOK_SECRET (must match the listing's webhook secret)
   //
   // ALLOWED_OWNERS is a plain var above, not a secret: it is policy, not a
   // credential, and belongs in review.
