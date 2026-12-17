@@ -75,6 +75,70 @@ new failure mode belongs in one of them.
 Branch from `main`, named for what you're doing: `feat/`, `fix/`, `chore/`, or
 `docs/` followed by a short slug.
 
+### Signing your commits
+
+Every commit should carry a signature GitHub can verify. Squash merges made
+through the web UI are signed by GitHub automatically; commits you make locally
+are not, unless you set this up once:
+
+```bash
+# A key used only for signing. Keeping it separate from the key you
+# authenticate with means a leak of one is not a leak of both.
+ssh-keygen -t ed25519 -C "git signing key" -f ~/.ssh/id_ed25519_signing
+
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519_signing.pub
+git config --global commit.gpgsign true
+git config --global tag.gpgsign true
+```
+
+Then add `~/.ssh/id_ed25519_signing.pub` at
+<https://github.com/settings/ssh/new> with the key type set to **Signing Key**.
+GitHub keeps authentication keys and signing keys in separate lists: an
+authentication key does not verify signatures, and a signing key grants no
+access. Without the signing entry your commits show as *Unverified*.
+
+If you reuse the key you already push with instead of generating one, it still
+has to be added a second time under the signing type — one key, two entries.
+
+To let `git log --show-signature` verify your own commits locally:
+
+```bash
+mkdir -p ~/.config/git
+printf '%s %s\n' "$(git config user.email)" "$(cut -d' ' -f1,2 ~/.ssh/id_ed25519_signing.pub)" \
+  >> ~/.config/git/allowed_signers
+git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
+```
+
+Protect the key with a passphrase, so a copy of the file alone cannot forge
+your signatures:
+
+```bash
+ssh-keygen -p -f ~/.ssh/id_ed25519_signing
+```
+
+Git then asks for it on every commit unless an agent holds it:
+
+```bash
+eval "$(ssh-agent -s)"            # if one is not already running
+ssh-add ~/.ssh/id_ed25519_signing
+```
+
+On macOS, `ssh-add --apple-use-keychain` stores it in the keychain, and
+`AddKeysToAgent yes` in `~/.ssh/config` loads it on first use. A shell with no
+agent — a CI runner, or a tool running commands on your behalf — cannot sign at
+all with a passphrased key, so commit from a session where the agent is
+reachable.
+
+Check it worked on your next commit:
+
+```bash
+git log -1 --show-signature     # expect "Good "git" signature"
+git log -1 --pretty='%G?'       # expect U (unknown signer) or G (good)
+```
+
+### Commit messages
+
 Commits use [Conventional Commits](https://www.conventionalcommits.org/):
 `<type>(<scope>): <summary>`, for example `fix(auth): reject empty repo slug`.
 Reference the issue with `Closes #<number>` in the body.
