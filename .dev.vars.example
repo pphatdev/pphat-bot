@@ -4,5 +4,9 @@
 #   npx wrangler secret put PPHAT_APP_PRIVATE_KEY
 PPHAT_APP_ID=""
 PPHAT_APP_PRIVATE_KEY=""
+# Marketplace webhook secret — the same value entered in the listing's webhook
+# settings. Without it the webhook endpoint refuses every delivery:
+#   npx wrangler secret put MARKETPLACE_WEBHOOK_SECRET
+MARKETPLACE_WEBHOOK_SECRET=""
 # Optional comma-separated owner allowlist (leave empty to allow any repo where caller has push access):
 # ALLOWED_OWNERS="pphatdev"

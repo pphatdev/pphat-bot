@@ -5,6 +5,7 @@ import {
   createIssueAsBot,
   createPullRequestAsBot,
 } from './github/service';
+import { handleMarketplaceWebhook } from './marketplace';
 import {
   HttpError,
   extractBearerToken,
@@ -46,6 +47,7 @@ export async function handleRequest(
           'POST /api/issues',
           'POST /api/pulls',
           'POST /api/comments',
+          'POST /api/marketplace/webhook',
         ],
       });
     }
@@ -99,6 +101,13 @@ export async function handleRequest(
       const payload = validateCommentPayload(rawBody);
       const result = await createCommentAsBot(token, payload, env, fetchImpl);
       return jsonResponse(result, 201);
+    }
+
+    if (pathname === '/api/marketplace/webhook') {
+      const wrongMethod = assertMethod(request, 'POST');
+      if (wrongMethod) return wrongMethod;
+      const result = await handleMarketplaceWebhook(request, env);
+      return jsonResponse(result);
     }
 
     return jsonResponse({ ok: false, error: 'NOT_FOUND', message: 'Endpoint not found.' }, 404);
