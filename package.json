@@ -1,0 +1,20 @@
+{
+  "name": "pphat-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare Worker service for the pphat GitHub App bot (https://github.com/apps/pphat) to open pull requests on behalf of authorized repository contributors.",
+  "packageManager": "pnpm@10.11.1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "cf-typegen": "wrangler types"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260405.1",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "wrangler": "^4.168.0"
+  }
+}

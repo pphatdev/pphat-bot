@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pphat-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "APP_SLUG": "pphat",
+    "APP_PAGE_URL": "https://github.com/apps/pphat",
+    "APP_INSTALL_URL": "https://github.com/apps/pphat/installations/new"
+  }
+  // Optional: attach a custom domain once configured in Cloudflare DNS:
+  // ,"routes": [{ "pattern": "bot.pphat.me", "custom_domain": true }]
+  //
+  // Required Worker secrets (set via `npx wrangler secret put <NAME>`):
+  // - PPHAT_APP_ID
+  // - PPHAT_APP_PRIVATE_KEY
+  //
+  // Optional Worker secret/var:
+  // - ALLOWED_OWNERS (comma-separated GitHub orgs/users, blank allows any repo)
+}

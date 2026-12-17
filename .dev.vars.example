@@ -1,0 +1,8 @@
+# Local `wrangler dev` secrets — copy to `.dev.vars` (gitignored, never commit).
+# In production, set these with:
+#   npx wrangler secret put PPHAT_APP_ID
+#   npx wrangler secret put PPHAT_APP_PRIVATE_KEY
+PPHAT_APP_ID=""
+PPHAT_APP_PRIVATE_KEY=""
+# Optional comma-separated owner allowlist (leave empty to allow any repo where caller has push access):
+# ALLOWED_OWNERS="pphatdev"
