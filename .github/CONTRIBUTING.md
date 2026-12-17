@@ -6,6 +6,7 @@ most of the guidance below is about that.
 
 - [What the service does](#what-the-service-does)
 - [Getting set up](#getting-set-up)
+- [How `main` is protected](#how-main-is-protected)
 - [Before you open a pull request](#before-you-open-a-pull-request)
 - [Branches and commits](#branches-and-commits)
 - [Rules that aren't negotiable](#rules-that-arent-negotiable)
@@ -56,6 +57,64 @@ Then exercise a real repository you can write to:
 curl -s -H "Authorization: Bearer $(gh auth token)" \
   "http://localhost:8787/api/installation?repo=owner/repo"
 ```
+
+## How `main` is protected
+
+`main` is a release branch: Cloudflare Workers Builds deploys every push to it.
+It is protected accordingly, and the rules apply to everyone, maintainer
+included.
+
+| Rule | What it means for you |
+|---|---|
+| No direct pushes | `git push origin main` is refused. Work on a branch and open a pull request. |
+| `Typecheck, test, dry-run` must pass | A red check blocks the merge button. Run the same commands locally first. |
+| Signed commits | Every commit that lands on `main` carries a verifiable signature. |
+| Conversations resolved | Each review thread must be answered before merge. |
+| Linear history | Pull requests are squash-merged; no merge commits. |
+| No force pushes or deletions | On `main` only. Your own branch is yours to rewrite. |
+
+### What you actually have to do
+
+Most of this costs you nothing. Concretely:
+
+1. **Branch, don't push to `main`.**
+
+   ```bash
+   git checkout main && git pull --ff-only
+   git checkout -b fix/short-slug
+   ```
+
+2. **Run the checks before you push**, so the pull request opens green:
+
+   ```bash
+   pnpm typecheck && pnpm test
+   npx wrangler deploy --dry-run   # only if you touched wrangler.jsonc or bindings
+   ```
+
+3. **Reply to every review comment**, even just to say you've done it. An
+   unresolved thread blocks the merge; see
+   [REVIEW_COMMENT_TEMPLATE.md](REVIEW_COMMENT_TEMPLATE.md).
+
+4. **Sign your commits** — see [Signing your commits](#signing-your-commits)
+   below. Worth knowing: the signature rule binds commits *on `main`*, and a
+   squash merge is created and signed by GitHub itself. So a pull request of
+   unsigned commits still merges. Sign anyway: it is what lets a reviewer tell
+   your commits from someone else's, and the moment you can push to `main`
+   directly, unsigned commits are refused outright.
+
+### If a push or merge is refused
+
+| Message | Cause | Fix |
+|---|---|---|
+| `protected branch hook declined` on push | You pushed to `main`. | Move the commits to a branch: `git branch fix/slug && git reset --hard origin/main`. |
+| Merge button greyed out, check red | CI failed. | Read the job log, fix, push again. |
+| Merge button greyed out, threads open | An unanswered review comment. | Reply to each, then resolve. |
+| `commit ... is not signed` | Signing isn't set up on this machine. | [Set it up](#signing-your-commits), then `git rebase --force-rebase origin/main` to re-sign the branch. |
+
+Forks are welcome and work normally, with one difference: the preview build does
+not run for them. A preview version runs with the live Worker's secrets, so it
+is built only for branches in this repository. Everything else — CI, review,
+merge — is identical.
 
 ## Before you open a pull request
 
