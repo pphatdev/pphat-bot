@@ -131,3 +131,11 @@ is repeated there. Two differences from production are deliberate:
 
 A Preview is therefore well isolated: it cannot act as the App until you give it
 its own credentials, and a broken Preview cannot affect what `main` serves.
+
+## Policies
+
+- [Privacy policy](PRIVACY.md) — what the service receives, and why it stores
+  none of it
+- [Terms of service](TERMS.md) — intended use, limitations, and no warranty
+- [Security policy](.github/SECURITY.md) — how to report a vulnerability
+  privately
