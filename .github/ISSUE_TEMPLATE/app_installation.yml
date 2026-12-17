@@ -1,0 +1,64 @@
+name: App installation or permission problem
+description: The pphat App isn't installed, isn't authorized, or is missing a permission on your repository.
+title: "fix(install): "
+labels: ["installation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most installation problems are fixed without a code change. Try these first:
+
+        - Install the App: https://github.com/apps/pphat/installations/new
+        - Review the App and its permissions: https://github.com/apps/pphat
+
+        The App needs **Pull requests: Read and write** on the repository.
+        If the error says `pull_requests=none`, grant that permission and the
+        installation will start working — no new release needed.
+  - type: input
+    id: repo
+    attributes:
+      label: Which repository?
+      description: Only if it's public. For a private repository, just say "private".
+      placeholder: owner/repo
+    validations:
+      required: true
+  - type: dropdown
+    id: error
+    attributes:
+      label: What does the service tell you?
+      options:
+        - APP_NOT_INSTALLED — the App isn't installed on this repository
+        - APP_MISSING_PERMISSIONS — installed, but a permission is missing
+        - FORBIDDEN — I don't appear to have write access
+        - SERVER_NOT_CONFIGURED — the Worker is missing its secrets
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: account-type
+    attributes:
+      label: Is the App installed on a user or an organization account?
+      options:
+        - User
+        - Organization
+        - I'm not sure
+  - type: textarea
+    id: response
+    attributes:
+      label: Response from `GET /api/installation`
+      description: |
+        Run the check and paste the result. Replace your token with `<redacted>`.
+
+        ```bash
+        curl -s -H "Authorization: Bearer $(gh auth token)" \
+          "https://<worker>/api/installation?repo=owner/repo"
+        ```
+      render: json
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What have you already tried?
+      options:
+        - label: I visited the install link and the App is listed on the repository.
+        - label: "I checked that the App has **Pull requests: Read and write**."
+        - label: I confirmed my own account has push, maintain, or admin access.
