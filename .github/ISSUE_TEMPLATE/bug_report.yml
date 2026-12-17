@@ -11,6 +11,9 @@ body:
         **Please don't paste secrets.** That means your GitHub token, the App's
         `.pem` private key, installation tokens, or anything from `.dev.vars`.
         If a log line contains one, replace it with `<redacted>`.
+
+        Looking up what an error code means?
+        See [ERROR_CODES.md](https://github.com/pphatdev/pphat-bot/blob/main/.github/ERROR_CODES.md).
   - type: textarea
     id: what-happened
     attributes:
@@ -34,16 +37,25 @@ body:
       placeholder: |
         1. curl -X POST https://<worker>/api/pulls \
              -H "Authorization: Bearer <redacted>" \
-             -d '{"repo":"owner/repo","title":"...","head":"my-branch","base":"main"}'
+             -H "Content-Type: application/json" \
+             -d '{"repo":"owner/repo","title":"...","body":"...","head":"my-branch","base":"main"}'
         2. Response: 403 ...
       render: shell
     validations:
       required: true
-  - type: input
+  - type: dropdown
     id: endpoint
     attributes:
       label: Which endpoint?
-      placeholder: POST /api/pulls
+      options:
+        - GET /api/installation
+        - POST /api/issues
+        - POST /api/pulls
+        - POST /api/comments
+        - GET / or GET /health
+        - Not sure
+    validations:
+      required: true
   - type: input
     id: error-code
     attributes:
@@ -66,6 +78,12 @@ body:
       label: Response body
       description: Paste the JSON response, with any token replaced by `<redacted>`.
       render: json
+  - type: input
+    id: version
+    attributes:
+      label: Commit or deployment
+      description: The commit SHA you ran, or roughly when the deployed Worker was last updated.
+      placeholder: ed256b0
   - type: checkboxes
     id: checks
     attributes:
@@ -74,3 +92,4 @@ body:
         - label: I removed every token, key, and secret from this report.
           required: true
         - label: I checked that the `pphat` App is installed on the repository.
+        - label: I searched the existing issues for the same error code.

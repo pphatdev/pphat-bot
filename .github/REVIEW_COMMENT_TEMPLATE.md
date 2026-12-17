@@ -49,11 +49,16 @@ Checked on every pull request, in this order:
    messages and test fixtures.
 2. **Access checks.** Is caller write access (`push`, `maintain`, or `admin`)
    verified *before* any installation token is minted? No new path may skip it.
-3. **Token scope.** Installation tokens stay single-repository and limited to
-   `pull_requests: write`.
+3. **Token scope.** Installation tokens stay single-repository and request only
+   what the route needs — `issues: write` for `/api/issues` and `/api/comments`,
+   `pull_requests: write` for `/api/pulls`. Never both when one will do.
 4. **Error contract.** New failure modes return a stable `error` code and an
-   actionable message, not a bare 500.
-5. **Runtime.** Web Standard APIs only. A Node built-in won't run on Workers.
+   actionable message, not a bare 500, and land in
+   [ERROR_CODES.md](ERROR_CODES.md).
+5. **Payload validation.** Untrusted input is bounded and shaped before it
+   reaches GitHub: repository slug, string lengths, handles, issue numbers.
+6. **Runtime.** Web Standard APIs only. A Node built-in won't run on Workers.
+7. **Tests.** Each new branch of behaviour, success and failure, is covered.
 
 ## Responding to a review
 

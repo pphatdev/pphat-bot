@@ -10,6 +10,18 @@ Closes #
 
 -
 
+## Affected surface
+
+<!-- Tick what this touches. Leave the rest. -->
+
+- [ ] `GET /api/installation`
+- [ ] `POST /api/issues`
+- [ ] `POST /api/pulls`
+- [ ] `POST /api/comments`
+- [ ] Authorization or token minting (`src/github/`)
+- [ ] Worker configuration or bindings (`wrangler.jsonc`)
+- [ ] Documentation or templates only
+
 ## How to try it
 
 <!--
@@ -27,9 +39,13 @@ curl -s -H "Authorization: Bearer <redacted>" \
 - [ ] `pnpm typecheck` passes
 - [ ] `pnpm test` passes
 - [ ] `npx wrangler deploy --dry-run` passes *(only if `wrangler.jsonc` or bindings changed)*
+- [ ] Tests cover the new behaviour, including each new failure mode
 - [ ] No secrets in the diff — no `.pem`, no `.dev.vars`, no tokens in code, tests, or fixtures
 - [ ] Nothing logs or serializes a private key, JWT, installation token, or caller token
+- [ ] Caller write access is verified before any installation token is minted
+- [ ] Installation tokens stay single-repository and request only the permissions the route needs
 - [ ] New runtime code uses Web Standard APIs only (`fetch`, `crypto.subtle`) — no Node built-ins
+- [ ] New `error` codes are documented in [`.github/ERROR_CODES.md`](ERROR_CODES.md)
 
 ## Notes for reviewers
 

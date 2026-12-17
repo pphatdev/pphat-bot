@@ -3,6 +3,13 @@ description: Suggest a new capability or an improvement to an existing one.
 title: "feat: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you write: changes that would widen an installation token's scope,
+        or let a caller act on a repository they can't write to, are out of scope
+        by design. See
+        [CONTRIBUTING.md](https://github.com/pphatdev/pphat-bot/blob/main/.github/CONTRIBUTING.md#rules-that-arent-negotiable).
   - type: textarea
     id: problem
     attributes:
@@ -28,13 +35,27 @@ body:
     attributes:
       label: Which part of the service does this touch?
       options:
+        - Issue creation (`POST /api/issues`)
         - Pull request creation (`POST /api/pulls`)
+        - Issue and PR comments (`POST /api/comments`)
         - Installation and access checks (`GET /api/installation`)
         - Authorization and permissions
         - Mention resolution
+        - Error contract and response shape
         - Deployment and configuration
         - Documentation
         - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: compatibility
+    attributes:
+      label: Would this change existing behaviour?
+      options:
+        - "No — purely additive"
+        - "Yes — it changes a response shape or an error code"
+        - "Yes — it changes who may call something"
+        - Not sure
     validations:
       required: true
   - type: checkboxes
