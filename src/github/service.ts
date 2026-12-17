@@ -1,5 +1,10 @@
 import { HttpError, formatPrBody, parseRepoSlug } from '../http';
-import type { CreatePullRequestPayload, Env } from '../types';
+import type {
+  CreateCommentPayload,
+  CreateIssuePayload,
+  CreatePullRequestPayload,
+  Env,
+} from '../types';
 import { type FetchLike, githubRequest } from './client';
 import { createAppJwt } from './jwt';
 
@@ -28,27 +33,28 @@ interface GitHubInstallation {
   permissions?: Record<string, string>;
 }
 
-function resolveMentionHandle(
-  installation: GitHubInstallation,
-  callerLogin: string,
-  explicitMention?: string,
-): string {
-  if (explicitMention) return explicitMention;
-  const accountLogin = installation.account?.login?.trim();
-  const accountType = installation.account?.type;
-  // GitHub @mentions ping personal user accounts; if an Organization owns the installation, fall back to the caller.
-  if (accountLogin && accountType !== 'Organization') {
-    return `@${accountLogin}`;
-  }
-  return `@${callerLogin}`;
-}
-
 interface GitHubAccessTokenResponse {
   token: string;
 }
 
+interface GitHubIssueResponse {
+  number: number;
+  html_url: string;
+  user?: {
+    login?: string;
+  };
+}
+
 interface GitHubPullRequest {
   number: number;
+  html_url: string;
+  user?: {
+    login?: string;
+  };
+}
+
+interface GitHubCommentResponse {
+  id: number;
   html_url: string;
   user?: {
     login?: string;
@@ -60,10 +66,15 @@ interface GitHubErrorPayload {
   errors?: unknown;
 }
 
+type RequiredPermission = 'issues' | 'pull_requests';
+
 function getAppLinks(env: Env) {
+  const slug = env.APP_SLUG || 'pphat';
   return {
-    appUrl: env.APP_PAGE_URL || 'https://github.com/apps/pphat',
-    installUrl: env.APP_INSTALL_URL || 'https://github.com/apps/pphat/installations/new',
+    appUrl: env.APP_PAGE_URL || `https://github.com/apps/${slug}`,
+    installUrl: env.APP_INSTALL_URL || `https://github.com/apps/${slug}/installations/new`,
+    permissionsUrl: `https://github.com/settings/apps/${slug}/permissions`,
+    installationsSettingsUrl: 'https://github.com/settings/installations',
   };
 }
 
@@ -92,6 +103,21 @@ function assertOwnerAllowed(owner: string, env: Env) {
   if (allowed.size > 0 && !allowed.has(owner.toLowerCase())) {
     throw new HttpError(403, 'OWNER_NOT_ALLOWED', `Repository owner "${owner}" is not enabled on this bot instance.`);
   }
+}
+
+function resolveMentionHandle(
+  installation: GitHubInstallation,
+  callerLogin: string,
+  explicitMention?: string,
+): string {
+  if (explicitMention) return explicitMention;
+  const accountLogin = installation.account?.login?.trim();
+  const accountType = installation.account?.type;
+  // GitHub @mentions ping personal user accounts; if an Organization owns the installation, fall back to the caller.
+  if (accountLogin && accountType !== 'Organization') {
+    return `@${accountLogin}`;
+  }
+  return `@${callerLogin}`;
 }
 
 async function authorizeCallerForRepo(
@@ -146,6 +172,7 @@ async function resolveInstallation(
   appJwt: string,
   owner: string,
   name: string,
+  requiredWritePerms: RequiredPermission[],
   env: Env,
   fetchImpl?: FetchLike,
 ): Promise<GitHubInstallation> {
@@ -172,17 +199,65 @@ async function resolveInstallation(
     );
   }
 
-  const prPerm = installRes.data.permissions?.pull_requests;
-  if (prPerm !== 'write') {
+  const perms = installRes.data.permissions ?? {};
+  const missing = requiredWritePerms.filter((perm) => perms[perm] !== 'write');
+  if (missing.length > 0) {
+    const details = missing.map((perm) => `${perm}=${perms[perm] || 'none'}`).join(', ');
     throw new HttpError(
       403,
       'APP_MISSING_PERMISSIONS',
-      `GitHub App installation on ${owner}/${name} has pull_requests=${prPerm || 'none'} (requires "write").`,
+      `GitHub App installation on ${owner}/${name} requires write permission (${details}).`,
       links,
     );
   }
 
   return installRes.data;
+}
+
+async function mintInstallationToken(
+  appJwt: string,
+  installationId: number,
+  repoName: string,
+  permissions: Partial<Record<RequiredPermission, 'write'>>,
+  env: Env,
+  fetchImpl?: FetchLike,
+): Promise<string> {
+  const tokenRes = await githubRequest<GitHubAccessTokenResponse & GitHubErrorPayload>(
+    env,
+    `/app/installations/${installationId}/access_tokens`,
+    {
+      method: 'POST',
+      token: appJwt,
+      body: {
+        repositories: [repoName],
+        permissions,
+      },
+      fetchImpl,
+    },
+  );
+  if (!tokenRes.ok || !tokenRes.data?.token) {
+    throw new HttpError(
+      502,
+      'INSTALLATION_TOKEN_FAILED',
+      `Failed to mint installation token (${tokenRes.status}).`,
+    );
+  }
+  return tokenRes.data.token;
+}
+
+async function prepareRepoBotAction(
+  callerToken: string,
+  rawRepo: string,
+  requiredWritePerms: RequiredPermission[],
+  env: Env,
+  fetchImpl?: FetchLike,
+) {
+  const { full, owner, name } = parseRepoSlug(rawRepo);
+  const caller = await authorizeCallerForRepo(callerToken, owner, name, env, fetchImpl);
+  const { appId, privateKey } = assertAppConfigured(env);
+  const appJwt = await createAppJwt(appId, privateKey);
+  const installation = await resolveInstallation(appJwt, owner, name, requiredWritePerms, env, fetchImpl);
+  return { full, owner, name, caller, appJwt, installation };
 }
 
 export async function checkInstallationStatus(
@@ -191,11 +266,13 @@ export async function checkInstallationStatus(
   env: Env,
   fetchImpl?: FetchLike,
 ) {
-  const { full, owner, name } = parseRepoSlug(rawRepo);
-  const caller = await authorizeCallerForRepo(callerToken, owner, name, env, fetchImpl);
-  const { appId, privateKey } = assertAppConfigured(env);
-  const appJwt = await createAppJwt(appId, privateKey);
-  const installation = await resolveInstallation(appJwt, owner, name, env, fetchImpl);
+  const { full, caller, installation } = await prepareRepoBotAction(
+    callerToken,
+    rawRepo,
+    ['issues', 'pull_requests'],
+    env,
+    fetchImpl,
+  );
   const links = getAppLinks(env);
   const installedBy = installation.account?.login?.trim() || null;
   const accountType = installation.account?.type ?? null;
@@ -215,40 +292,93 @@ export async function checkInstallationStatus(
   };
 }
 
+export async function createIssueAsBot(
+  callerToken: string,
+  payload: CreateIssuePayload,
+  env: Env,
+  fetchImpl?: FetchLike,
+) {
+  const { full, owner, name, caller, appJwt, installation } = await prepareRepoBotAction(
+    callerToken,
+    payload.repo,
+    ['issues'],
+    env,
+    fetchImpl,
+  );
+
+  const installationToken = await mintInstallationToken(
+    appJwt,
+    installation.id,
+    name,
+    { issues: 'write' },
+    env,
+    fetchImpl,
+  );
+
+  const installedBy = installation.account?.login?.trim() || null;
+  const formattedBody = formatPrBody({
+    body: payload.body,
+    mention: payload.mention,
+  });
+
+  const issueRes = await githubRequest<GitHubIssueResponse & GitHubErrorPayload>(
+    env,
+    `/repos/${owner}/${name}/issues`,
+    {
+      method: 'POST',
+      token: installationToken,
+      body: {
+        title: payload.title,
+        body: formattedBody,
+        ...(payload.labels ? { labels: payload.labels } : {}),
+        ...(payload.assignees ? { assignees: payload.assignees } : {}),
+      },
+      fetchImpl,
+    },
+  );
+
+  if (!issueRes.ok || !issueRes.data?.html_url) {
+    throw new HttpError(
+      issueRes.status >= 400 && issueRes.status < 500 ? issueRes.status : 502,
+      'ISSUE_CREATE_FAILED',
+      issueRes.data?.message || `GitHub issue creation failed (${issueRes.status}).`,
+    );
+  }
+
+  return {
+    ok: true,
+    repo: full,
+    issueNumber: issueRes.data.number,
+    issueUrl: issueRes.data.html_url,
+    author: issueRes.data.user?.login ?? `${env.APP_SLUG || 'pphat'}[bot]`,
+    requestedBy: caller.login,
+    installedBy,
+  };
+}
+
 export async function createPullRequestAsBot(
   callerToken: string,
   payload: CreatePullRequestPayload,
   env: Env,
   fetchImpl?: FetchLike,
 ) {
-  const { full, owner, name } = parseRepoSlug(payload.repo);
-  const caller = await authorizeCallerForRepo(callerToken, owner, name, env, fetchImpl);
-  const { appId, privateKey } = assertAppConfigured(env);
-  const appJwt = await createAppJwt(appId, privateKey);
-  const installation = await resolveInstallation(appJwt, owner, name, env, fetchImpl);
-
-  const tokenRes = await githubRequest<GitHubAccessTokenResponse & GitHubErrorPayload>(
+  const { full, owner, name, caller, appJwt, installation } = await prepareRepoBotAction(
+    callerToken,
+    payload.repo,
+    ['pull_requests'],
     env,
-    `/app/installations/${installation.id}/access_tokens`,
-    {
-      method: 'POST',
-      token: appJwt,
-      body: {
-        repositories: [name],
-        permissions: { pull_requests: 'write' },
-      },
-      fetchImpl,
-    },
+    fetchImpl,
   );
-  if (!tokenRes.ok || !tokenRes.data?.token) {
-    throw new HttpError(
-      502,
-      'INSTALLATION_TOKEN_FAILED',
-      `Failed to mint installation token (${tokenRes.status}).`,
-    );
-  }
 
-  const installationToken = tokenRes.data.token;
+  const installationToken = await mintInstallationToken(
+    appJwt,
+    installation.id,
+    name,
+    { pull_requests: 'write' },
+    env,
+    fetchImpl,
+  );
+
   const installedBy = installation.account?.login?.trim() || null;
   const mentionHandle = resolveMentionHandle(installation, caller.login, payload.mention);
   const formattedBody = formatPrBody({
@@ -325,5 +455,72 @@ export async function createPullRequestAsBot(
     mentioned: mentionHandle,
     head: payload.head,
     base: payload.base,
+  };
+}
+
+export async function createCommentAsBot(
+  callerToken: string,
+  payload: CreateCommentPayload,
+  env: Env,
+  fetchImpl?: FetchLike,
+) {
+  const { full, owner, name, caller, appJwt, installation } = await prepareRepoBotAction(
+    callerToken,
+    payload.repo,
+    [],
+    env,
+    fetchImpl,
+  );
+
+  const perms = installation.permissions ?? {};
+  const tokenPerms: Partial<Record<RequiredPermission, 'write'>> = {};
+  if (perms.issues === 'write') tokenPerms.issues = 'write';
+  if (perms.pull_requests === 'write') tokenPerms.pull_requests = 'write';
+
+  if (!tokenPerms.issues && !tokenPerms.pull_requests) {
+    throw new HttpError(
+      403,
+      'APP_MISSING_PERMISSIONS',
+      `GitHub App installation on ${owner}/${name} requires write permission for issues or pull_requests.`,
+      getAppLinks(env),
+    );
+  }
+
+  const installationToken = await mintInstallationToken(
+    appJwt,
+    installation.id,
+    name,
+    tokenPerms,
+    env,
+    fetchImpl,
+  );
+
+  const commentRes = await githubRequest<GitHubCommentResponse & GitHubErrorPayload>(
+    env,
+    `/repos/${owner}/${name}/issues/${payload.issueNumber}/comments`,
+    {
+      method: 'POST',
+      token: installationToken,
+      body: { body: payload.body },
+      fetchImpl,
+    },
+  );
+
+  if (!commentRes.ok || !commentRes.data?.html_url) {
+    throw new HttpError(
+      commentRes.status >= 400 && commentRes.status < 500 ? commentRes.status : 502,
+      'COMMENT_CREATE_FAILED',
+      commentRes.data?.message || `GitHub comment creation failed (${commentRes.status}).`,
+    );
+  }
+
+  return {
+    ok: true,
+    repo: full,
+    issueNumber: payload.issueNumber,
+    commentId: commentRes.data.id,
+    commentUrl: commentRes.data.html_url,
+    author: commentRes.data.user?.login ?? `${env.APP_SLUG || 'pphat'}[bot]`,
+    requestedBy: caller.login,
   };
 }

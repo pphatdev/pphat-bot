@@ -5,6 +5,8 @@ import {
   formatPrBody,
   parseRepoSlug,
   readJsonBody,
+  validateCommentPayload,
+  validateIssuePayload,
   validatePullRequestPayload,
 } from '../src/http';
 
@@ -76,5 +78,36 @@ describe('HTTP helpers and validation', () => {
       body: '{}',
     });
     await expect(readJsonBody(req)).rejects.toThrow(HttpError);
+  });
+
+  it('validates issue and comment payloads', () => {
+    expect(
+      validateIssuePayload({
+        repo: 'pphatdev/pphat.me',
+        title: 'fix: broken link',
+        body: 'Details here.',
+        labels: ['bug', 'seo'],
+        assignees: ['@pphatdev'],
+      }),
+    ).toEqual({
+      repo: 'pphatdev/pphat.me',
+      title: 'fix: broken link',
+      body: 'Details here.',
+      labels: ['bug', 'seo'],
+      assignees: ['pphatdev'],
+      mention: undefined,
+    });
+
+    expect(
+      validateCommentPayload({
+        repo: 'pphatdev/pphat.me',
+        issue: '42',
+        body: 'Verified.',
+      }),
+    ).toEqual({
+      repo: 'pphatdev/pphat.me',
+      issueNumber: 42,
+      body: 'Verified.',
+    });
   });
 });
