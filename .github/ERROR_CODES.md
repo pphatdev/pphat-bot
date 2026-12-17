@@ -42,6 +42,13 @@ service you reached.
 | `APP_NOT_INSTALLED` | 422 | The App isn't installed on the repository. | [Install it](https://github.com/apps/pphat/installations/new). |
 | `APP_MISSING_PERMISSIONS` | 403 | Installed, but missing `issues: write` and/or `pull_requests: write`. | Grant the permission in the App's settings. |
 
+## Marketplace webhook
+
+| Code | Status | Means |
+|---|---|---|
+| `INVALID_SIGNATURE` | 401 | `X-Hub-Signature-256` is absent, malformed, or doesn't match the body. |
+| `WEBHOOK_NOT_CONFIGURED` | 500 | Worker is missing `MARKETPLACE_WEBHOOK_SECRET`, so no delivery can be verified. |
+
 ## Upstream and service
 
 | Code | Status | Means |

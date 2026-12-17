@@ -5,6 +5,7 @@ export interface Env {
   PPHAT_APP_ID?: string;
   PPHAT_APP_PRIVATE_KEY?: string;
   ALLOWED_OWNERS?: string;
+  MARKETPLACE_WEBHOOK_SECRET?: string;
   GITHUB_API_BASE?: string;
 }
 

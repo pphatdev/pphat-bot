@@ -18,6 +18,7 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
 - `POST /api/issues` — Create a GitHub issue as `pphat[bot]`
 - `POST /api/pulls` — Create a PR as `pphat[bot]`
 - `POST /api/comments` — Post a comment on an issue or PR as `pphat[bot]`
+- `POST /api/marketplace/webhook` — Receive GitHub Marketplace deliveries (signature-verified; no caller token)
 
 ### `POST /api/issues` Payload
 
