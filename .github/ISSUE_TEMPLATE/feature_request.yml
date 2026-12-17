@@ -1,0 +1,45 @@
+name: Feature request
+description: Suggest a new capability or an improvement to an existing one.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem, not the solution. What gets in your way today?
+      placeholder: I want to open PRs from CI, but every call needs a human's GitHub token.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to see?
+      description: If you have a shape in mind, sketch it — a request body, a new endpoint, a flag.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried or considered?
+      description: Workarounds you're using now, or other approaches you ruled out.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the service does this touch?
+      options:
+        - Pull request creation (`POST /api/pulls`)
+        - Installation and access checks (`GET /api/installation`)
+        - Authorization and permissions
+        - Mention resolution
+        - Deployment and configuration
+        - Documentation
+        - Something else
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: I'd be willing to open a pull request for this.
