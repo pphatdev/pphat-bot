@@ -1,14 +1,34 @@
 # Branch protection for `main`
 
 Workers Builds deploys every push to `main`, so a merge is a release. Without
-protection, a merge ships whether or not CI passed. This file is the intended
-rule and the command that applies it.
+protection, a merge ships whether or not CI passed. This file is the rule in
+force and the commands that reapply it.
 
-> [!IMPORTANT]
-> Not active yet. Branch protection and rulesets are unavailable on a **private
-> repository on a Free account**, which is what this is today. Both endpoints
-> return `403 Upgrade to GitHub Pro or make this repository public`. Make the
-> repository public, or move to GitHub Pro, then run the command below.
+> [!NOTE]
+> **Active since 17 December 2026.** The rule needed the repository to be
+> public: branch protection and rulesets both return
+> `403 Upgrade to GitHub Pro or make this repository public` on a private
+> repository on a Free account.
+
+Current state, from
+`gh api repos/pphatdev/pphat-bot/branches/main/protection`:
+
+```json
+{
+  "checks": ["Typecheck, test, dry-run"],
+  "admins": true,
+  "signatures": true,
+  "linear": true,
+  "force_push": false,
+  "deletions": false,
+  "conversation": true
+}
+```
+
+What this means day to day: `main` takes no direct pushes, from anyone,
+including the owner. Every change goes through a pull request whose CI check
+passes, and every commit reaching `main` carries a verifiable signature —
+GitHub signs squash merges itself, so a branch of unsigned commits still merges.
 
 ## The rule
 
@@ -22,7 +42,7 @@ rule and the command that applies it.
 | Force pushes | blocked | History of a deployed branch should not move. |
 | Deletions | blocked | — |
 | Enforced for admins | yes | A gate the owner routinely steps over is not a gate. |
-| Signed commits | required | Applied by a second call, see below. Every commit on `main` carries a signature GitHub can verify. |
+| Signed commits | required | Enabled by a second call, see below. Every commit on `main` carries a signature GitHub can verify. |
 
 `Workers Builds: pphat-bot` is deliberately **not** required: it is the
 deploying system, it reports after its own build, and a Cloudflare-side outage
@@ -49,9 +69,10 @@ gh api repos/pphatdev/pphat-bot/branches/main/protection \
   --jq '{checks: .required_status_checks.contexts, admins: .enforce_admins.enabled, signatures: .required_signatures.enabled}'
 ```
 
-> [!NOTE]
-> Turn signing on locally *before* requiring it, or the next push to a branch is
-> rejected. See [Signing your commits](CONTRIBUTING.md#signing-your-commits).
+> [!WARNING]
+> Signing must work on every machine you push from *before* this is enabled, or
+> pushes from the others are rejected. See
+> [Signing your commits](CONTRIBUTING.md#signing-your-commits).
 
 ## If you'd rather not gate merges
 

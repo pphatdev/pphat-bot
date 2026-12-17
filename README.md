@@ -107,9 +107,9 @@ failed run lingers as a red marker long after it stops mattering. The preview
 URL arrives as a comment on the pull request instead. Nothing in GitHub Actions needs them to deploy,
 because Actions does not deploy.
 
-Nothing currently *blocks* a merge whose CI failed — branch protection is
-unavailable on a private repository on a Free account. The intended rule and the
-one command that applies it are kept in
+`main` is protected: no direct pushes, a passing `Typecheck, test, dry-run`
+required before merge, and every commit signed. The full rule and the commands
+that reapply it are in
 [`.github/BRANCH_PROTECTION.md`](.github/BRANCH_PROTECTION.md).
 
 `PPHAT_APP_ID` and `PPHAT_APP_PRIVATE_KEY` are **not** set by CI. They are Worker
