@@ -30,7 +30,8 @@ the App's private key. Anything that undermines that is in scope:
   `push`, `maintain`, or `admin` on the target repository.
 - A token that comes back broader than it should be: more than one repository,
   or a permission beyond the one that route needs (`issues: write` for
-  `/api/issues` and `/api/comments`, `pull_requests: write` for `/api/pulls`).
+  `/api/issues` and `/api/comments`, `pull_requests: write` plus `contents: read`
+  for `/api/pulls`, which GitHub needs to resolve the head and base refs).
 - Acting on a repository the caller named but has no access to, or getting the
   service to open an issue, a pull request, or a comment on someone else's
   behalf.

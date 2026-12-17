@@ -58,3 +58,7 @@ service you reached.
 A `*_CREATE_FAILED` code passes GitHub's own status through when it is a 4xx, so
 a 422 there usually means GitHub disagreed with the payload rather than that the
 service misbehaved.
+
+When GitHub returns an `errors` array, its contents are appended to `message`,
+so a rejection names the field it objected to — `Validation Failed (head:
+invalid)` rather than `Validation Failed`.

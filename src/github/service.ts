@@ -68,6 +68,40 @@ interface GitHubErrorPayload {
 
 type RequiredPermission = 'issues' | 'pull_requests';
 
+/**
+ * Permissions asked for when minting an installation token. `contents: read`
+ * is not a capability the bot uses directly: GitHub resolves the head and base
+ * refs when creating a pull request, and on a private repository it cannot do
+ * that with `pull_requests` alone — it answers 422 Validation Failed.
+ */
+type TokenPermissions = Partial<{
+  issues: 'write';
+  pull_requests: 'write';
+  contents: 'read';
+}>;
+
+/** GitHub's `errors` array, flattened to one line a caller can act on. */
+function describeGitHubErrors(payload: GitHubErrorPayload | null | undefined): string | undefined {
+  const errors = payload?.errors;
+  if (!Array.isArray(errors) || errors.length === 0) return undefined;
+
+  const parts = errors
+    .map((entry) => {
+      if (typeof entry === 'string') return entry;
+      if (!entry || typeof entry !== 'object') return undefined;
+      const e = entry as { field?: unknown; code?: unknown; message?: unknown };
+      const field = typeof e.field === 'string' ? e.field : undefined;
+      const code = typeof e.code === 'string' ? e.code : undefined;
+      const message = typeof e.message === 'string' ? e.message : undefined;
+      const detail = message || code;
+      if (!detail) return undefined;
+      return field ? `${field}: ${detail}` : detail;
+    })
+    .filter((part): part is string => Boolean(part));
+
+  return parts.length > 0 ? parts.join('; ') : undefined;
+}
+
 function getAppLinks(env: Env) {
   const slug = env.APP_SLUG || 'pphat';
   return {
@@ -218,7 +252,7 @@ async function mintInstallationToken(
   appJwt: string,
   installationId: number,
   repoName: string,
-  permissions: Partial<Record<RequiredPermission, 'write'>>,
+  permissions: TokenPermissions,
   env: Env,
   fetchImpl?: FetchLike,
 ): Promise<string> {
@@ -341,7 +375,9 @@ export async function createIssueAsBot(
     throw new HttpError(
       issueRes.status >= 400 && issueRes.status < 500 ? issueRes.status : 502,
       'ISSUE_CREATE_FAILED',
-      issueRes.data?.message || `GitHub issue creation failed (${issueRes.status}).`,
+      [issueRes.data?.message || `GitHub issue creation failed (${issueRes.status}).`, describeGitHubErrors(issueRes.data)]
+        .filter(Boolean)
+        .join(' — '),
     );
   }
 
@@ -370,11 +406,20 @@ export async function createPullRequestAsBot(
     fetchImpl,
   );
 
+  // Ask for contents: read as well, so GitHub can resolve head and base on a
+  // private repository. Only when the installation holds it: requesting a
+  // permission an installation was never granted fails the mint outright.
+  const contentsGrant = installation.permissions?.contents;
+  const prTokenPermissions: TokenPermissions = {
+    pull_requests: 'write',
+    ...(contentsGrant === 'read' || contentsGrant === 'write' ? { contents: 'read' as const } : {}),
+  };
+
   const installationToken = await mintInstallationToken(
     appJwt,
     installation.id,
     name,
-    { pull_requests: 'write' },
+    prTokenPermissions,
     env,
     fetchImpl,
   );
@@ -428,10 +473,12 @@ export async function createPullRequestAsBot(
       };
     }
 
+    const detail = describeGitHubErrors(prRes.data);
+    const base = prRes.data?.message || 'GitHub rejected pull request creation.';
     throw new HttpError(
       422,
       'GITHUB_VALIDATION_FAILED',
-      prRes.data?.message || 'GitHub rejected pull request creation.',
+      detail ? `${base} (${detail})` : base,
     );
   }
 
@@ -439,7 +486,9 @@ export async function createPullRequestAsBot(
     throw new HttpError(
       prRes.status >= 400 && prRes.status < 500 ? prRes.status : 502,
       'PR_CREATE_FAILED',
-      prRes.data?.message || `GitHub PR creation failed (${prRes.status}).`,
+      [prRes.data?.message || `GitHub PR creation failed (${prRes.status}).`, describeGitHubErrors(prRes.data)]
+        .filter(Boolean)
+        .join(' — '),
     );
   }
 
@@ -510,7 +559,9 @@ export async function createCommentAsBot(
     throw new HttpError(
       commentRes.status >= 400 && commentRes.status < 500 ? commentRes.status : 502,
       'COMMENT_CREATE_FAILED',
-      commentRes.data?.message || `GitHub comment creation failed (${commentRes.status}).`,
+      [commentRes.data?.message || `GitHub comment creation failed (${commentRes.status}).`, describeGitHubErrors(commentRes.data)]
+        .filter(Boolean)
+        .join(' — '),
     );
   }
 

@@ -24,7 +24,7 @@ token. The App's private key never leaves the Worker.
 | `/health` | GET | — | Reports whether the Worker has its secrets. |
 | `/api/installation` | GET | `issues` + `pull_requests` | Installation, permission, and mention check. |
 | `/api/issues` | POST | `issues: write` | Open an issue as the bot. |
-| `/api/pulls` | POST | `pull_requests: write` | Open a pull request as the bot. |
+| `/api/pulls` | POST | `pull_requests: write`, `contents: read` | Open a pull request as the bot. |
 | `/api/comments` | POST | `issues: write` | Comment on an issue or pull request as the bot. |
 
 Failure modes are documented in [ERROR_CODES.md](ERROR_CODES.md). Keep that file
@@ -213,7 +213,10 @@ These protect the App's private key and the tokens it mints:
    route that skips this is the one change that won't be merged.
 3. **Keep tokens narrow.** Installation tokens are scoped to a single repository
    and to the permissions that route actually needs — `issues: write`,
-   `pull_requests: write`, or both. Don't widen them for convenience.
+   `pull_requests: write`, or both. `/api/pulls` also asks for `contents: read`,
+   and only that: GitHub resolves the head and base refs when creating a pull
+   request, and cannot do it on a private repository otherwise. Don't widen
+   them for convenience.
 4. **Web Standard APIs only.** `fetch` and `crypto.subtle`. Node built-ins and
    libraries that depend on them won't run on Workers.
 5. **Fail with a code.** New failure modes return a stable `error` string and a
