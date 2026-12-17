@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260405.1",
+    "@types/node": "^26.6.12",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4",
     "wrangler": "^4.168.0"
