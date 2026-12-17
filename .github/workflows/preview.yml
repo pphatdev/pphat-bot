@@ -67,9 +67,11 @@ jobs:
     # private key, and its URL is public. The guard job refuses forks, and
     # refuses to run at all until Cloudflare credentials exist.
     if: needs.guard.outputs.ready == 'true'
-    environment:
-      name: preview
-      url: ${{ steps.upload.outputs.preview-url }}
+    # Deliberately no `environment:`. A GitHub environment records a
+    # deployment per run and keeps the last result on the repository page, so a
+    # failed upload leaves a red marker that outlives the run. The preview URL
+    # is already delivered where it is useful: a sticky comment on the pull
+    # request. Workers Builds owns real deployments.
     steps:
       - uses: actions/checkout@v5
 
