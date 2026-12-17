@@ -30,6 +30,8 @@ Why it matters: the difference between "you must fix this before merge" and
 
 > `question:` Is `base` guaranteed non-empty here? If a caller omits it, do we
 > fall back to the repository's default branch or send `""` to the API?
+>
+> (For the record, this one was real: `base` defaulted to the literal `master`.)
 
 **suggestion** — offer, and say it's optional:
 

@@ -179,8 +179,11 @@ export function validatePullRequestPayload(raw: Record<string, unknown>): Create
   const body = parseRequiredString(raw.body, 'body', 65_536);
   const head = parseRequiredString(raw.head, 'head', 255);
 
-  const base = typeof raw.base === 'string' && raw.base.trim() ? raw.base.trim() : 'master';
-  if (head === base) {
+  // No default here. An omitted base means the repository's default branch,
+  // which only GitHub knows; guessing a name produces a pull request against a
+  // branch that may not exist.
+  const base = typeof raw.base === 'string' && raw.base.trim() ? raw.base.trim() : undefined;
+  if (base && head === base) {
     throw new HttpError(400, 'INVALID_PAYLOAD', '"head" and "base" branches must differ.');
   }
 

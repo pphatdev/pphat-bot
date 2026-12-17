@@ -291,7 +291,7 @@ async function prepareRepoBotAction(
   const { appId, privateKey } = assertAppConfigured(env);
   const appJwt = await createAppJwt(appId, privateKey);
   const installation = await resolveInstallation(appJwt, owner, name, requiredWritePerms, env, fetchImpl);
-  return { full, owner, name, caller, appJwt, installation };
+  return { full, owner, name, caller, repo: caller.repo, appJwt, installation };
 }
 
 export async function checkInstallationStatus(
@@ -398,13 +398,28 @@ export async function createPullRequestAsBot(
   env: Env,
   fetchImpl?: FetchLike,
 ) {
-  const { full, owner, name, caller, appJwt, installation } = await prepareRepoBotAction(
+  const { full, owner, name, caller, repo, appJwt, installation } = await prepareRepoBotAction(
     callerToken,
     payload.repo,
     ['pull_requests'],
     env,
     fetchImpl,
   );
+
+  // An omitted base means this repository's default branch — main, master, or
+  // anything else its owner chose. Only GitHub knows which, and it told us in
+  // the access check above.
+  const base = payload.base ?? repo.default_branch;
+  if (!base) {
+    throw new HttpError(
+      502,
+      'GITHUB_UPSTREAM_ERROR',
+      `GitHub did not report a default branch for ${full}; pass "base" explicitly.`,
+    );
+  }
+  if (payload.head === base) {
+    throw new HttpError(400, 'INVALID_PAYLOAD', '"head" and "base" branches must differ.');
+  }
 
   // Ask for contents: read as well, so GitHub can resolve head and base on a
   // private repository. Only when the installation holds it: requesting a
@@ -442,7 +457,7 @@ export async function createPullRequestAsBot(
         title: payload.title,
         body: formattedBody,
         head: payload.head,
-        base: payload.base,
+        base,
         draft: Boolean(payload.draft),
       },
       fetchImpl,
@@ -450,7 +465,7 @@ export async function createPullRequestAsBot(
   );
 
   if (prRes.status === 422) {
-    const query = `head=${encodeURIComponent(`${owner}:${payload.head}`)}&base=${encodeURIComponent(payload.base)}&state=open`;
+    const query = `head=${encodeURIComponent(`${owner}:${payload.head}`)}&base=${encodeURIComponent(base)}&state=open`;
     const existingRes = await githubRequest<GitHubPullRequest[]>(
       env,
       `/repos/${owner}/${name}/pulls?${query}`,
@@ -469,16 +484,16 @@ export async function createPullRequestAsBot(
         installedBy,
         mentioned: mentionHandle,
         head: payload.head,
-        base: payload.base,
+        base,
       };
     }
 
     const detail = describeGitHubErrors(prRes.data);
-    const base = prRes.data?.message || 'GitHub rejected pull request creation.';
+    const reason = prRes.data?.message || 'GitHub rejected pull request creation.';
     throw new HttpError(
       422,
       'GITHUB_VALIDATION_FAILED',
-      detail ? `${base} (${detail})` : base,
+      detail ? `${reason} (${detail})` : reason,
     );
   }
 
@@ -503,7 +518,7 @@ export async function createPullRequestAsBot(
     installedBy,
     mentioned: mentionHandle,
     head: payload.head,
-    base: payload.base,
+    base,
   };
 }
 

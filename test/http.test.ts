@@ -30,7 +30,7 @@ describe('HTTP helpers and validation', () => {
     expect(() => extractBearerToken(missingReq)).toThrow(HttpError);
   });
 
-  it('validates PR payload defaults and rejects head === base', () => {
+  it('leaves base unset when omitted, so the default branch can be resolved later', () => {
     const payload = validatePullRequestPayload({
       repo: 'pphatdev/pphat.me',
       title: 'feat(seo): add feed',
@@ -45,7 +45,7 @@ describe('HTTP helpers and validation', () => {
       title: 'feat(seo): add feed',
       body: 'Added RSS feed.',
       head: 'feat/rss-feed',
-      base: 'master',
+      base: undefined,
       issue: 42,
       mention: '@pphatdev',
       draft: false,
