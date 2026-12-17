@@ -75,3 +75,43 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
 
 > [!IMPORTANT]
 > Never commit `.dev.vars` or paste your `.pem` private key into `wrangler.jsonc`. Always store `PPHAT_APP_ID` and `PPHAT_APP_PRIVATE_KEY` as Cloudflare Worker secrets (`wrangler secret put`).
+
+## Continuous Integration & Preview Builds
+
+Three GitHub Actions workflows live in [`.github/workflows/`](.github/workflows):
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | Pull requests, pushes to `main` | `pnpm typecheck`, `pnpm test`, `wrangler deploy --dry-run`. No Cloudflare credentials needed. |
+| [`preview.yml`](.github/workflows/preview.yml) | Pull requests from this repository | `wrangler versions upload` publishes a Worker version that serves no production traffic, then posts its preview URL to the pull request. |
+| [`deploy.yml`](.github/workflows/deploy.yml) | Pushes to `main`, manual dispatch | Re-runs the checks, `wrangler deploy`, then calls `/health` on both hostnames. |
+
+### Required repository secrets
+
+| Secret | Used by | Notes |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Preview, Deploy | Scope it to **Workers Scripts: Edit** on this account only. |
+| `CLOUDFLARE_ACCOUNT_ID` | Preview, Deploy | From the Cloudflare dashboard. |
+
+`PPHAT_APP_ID` and `PPHAT_APP_PRIVATE_KEY` are **not** set by CI. They are Worker
+secrets, uploaded once with `wrangler secret put`, and they survive a deploy.
+
+### What a preview build is, and isn't
+
+`wrangler versions upload` uploads a new version and leaves the deployed version
+serving traffic. The new version is reachable only at its own preview URL
+(`preview_urls` is enabled in `wrangler.jsonc`), so a reviewer can exercise a
+change before it merges — and `main` is unaffected if the preview is broken.
+
+Two things follow from how Workers versions work, and both matter here:
+
+- **A preview version inherits the live Worker's secrets.** It signs with the
+  real App private key and mints real installation tokens. Anything it does on
+  GitHub actually happens.
+- **A preview URL is public.** It still refuses every caller without a GitHub
+  token that has write access to the target repository, so the authorization
+  model is the protection — not the obscurity of the URL.
+
+For that reason `preview.yml` never runs for a pull request from a fork; it
+checks that the head repository is this one before uploading anything. Review
+fork contributions from the diff and a local `pnpm dev`.

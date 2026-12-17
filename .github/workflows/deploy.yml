@@ -1,0 +1,59 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://bot.pphat.me
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      # Secrets are not managed here. PPHAT_APP_ID and PPHAT_APP_PRIVATE_KEY
+      # are set once with `wrangler secret put` and survive a deploy.
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+
+      - name: Verify the deployment answers
+        run: |
+          for host in https://bot.pphat.me https://pphat-bot.pphatdev.workers.dev; do
+            body="$(curl -sf --max-time 10 "$host/health" || true)"
+            echo "$host -> ${body:-no response}"
+            case "$body" in
+              *'"configured":true'*) ;;
+              *) echo "::warning::$host did not report configured:true" ;;
+            esac
+          done
