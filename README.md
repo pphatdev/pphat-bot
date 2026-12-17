@@ -116,8 +116,23 @@ For that reason `preview.yml` never runs for a pull request from a fork; it
 checks that the head repository is this one before uploading anything. Review
 fork contributions from the diff and a local `pnpm dev`.
 
-> [!NOTE]
-> Cloudflare **Workers Builds** is also connected to this repository and its
-> check currently fails on every pull request
-> ([#15](https://github.com/pphatdev/pphat-bot/issues/15)). Pull request
-> previews come from `preview.yml` until that is fixed or disconnected.
+### Workers Builds and the `previews` block
+
+Cloudflare **Workers Builds** is also connected to this repository and runs
+`npx wrangler preview` on every branch. That command requires a `previews` block
+in `wrangler.jsonc`; without one it fails before uploading anything, which is
+why its check was red on every pull request
+([#15](https://github.com/pphatdev/pphat-bot/issues/15)).
+
+Nothing in `previews` is inherited from the top-level config, so every variable
+is repeated there. Two differences from production are deliberate:
+
+- `ALLOWED_OWNERS` is pinned to `pphatdev`, so a Preview can only ever act on
+  this account's repositories no matter what a caller asks for.
+- Previews keep **their own secrets**, managed with `wrangler preview secret`.
+  A Preview does not see `PPHAT_APP_ID` or `PPHAT_APP_PRIVATE_KEY` until you set
+  them there, and `/health` reports `configured: false` until you do.
+
+That makes a Workers Builds Preview the more isolated of the two mechanisms. The
+Actions preview above is kept because it works today and comments the URL on the
+pull request; the overlap is a deliberate choice, not an oversight.

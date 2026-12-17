@@ -12,6 +12,24 @@
     "APP_SLUG": "pphat",
     "APP_PAGE_URL": "https://github.com/apps/pphat",
     "APP_INSTALL_URL": "https://github.com/apps/pphat/installations/new"
+  },
+
+  // Required by `wrangler preview`, which Workers Builds runs on every branch.
+  // Nothing here is inherited from the block above, so every var is repeated.
+  // Previews keep their own secrets (`wrangler preview secret`) — they do not
+  // see PPHAT_APP_ID or PPHAT_APP_PRIVATE_KEY unless you set them there.
+  "previews": {
+    "vars": {
+      "APP_SLUG": "pphat",
+      "APP_PAGE_URL": "https://github.com/apps/pphat",
+      "APP_INSTALL_URL": "https://github.com/apps/pphat/installations/new",
+      // Preview-only guard: a Preview may only ever act on this owner's
+      // repositories, whatever a caller asks for.
+      "ALLOWED_OWNERS": "pphatdev"
+    },
+    "observability": {
+      "enabled": true
+    }
   }
   // Optional: attach a custom domain once configured in Cloudflare DNS:
   // ,"routes": [{ "pattern": "bot.pphat.me", "custom_domain": true }]
