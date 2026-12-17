@@ -11,7 +11,13 @@
   "vars": {
     "APP_SLUG": "pphat",
     "APP_PAGE_URL": "https://github.com/apps/pphat",
-    "APP_INSTALL_URL": "https://github.com/apps/pphat/installations/new"
+    "APP_INSTALL_URL": "https://github.com/apps/pphat/installations/new",
+    // Only these owners' repositories may be acted on, whatever a caller asks
+    // for. Blank or absent means any repository where the App is installed.
+    // Kept here, not in the dashboard: `wrangler deploy` deletes vars that the
+    // config does not declare, so a dashboard-only value disappears at the
+    // next deploy and the service silently opens up.
+    "ALLOWED_OWNERS": "pphatdev"
   },
 
   // Required by `wrangler preview`, which Workers Builds runs on every branch.
@@ -38,6 +44,6 @@
   // - PPHAT_APP_ID
   // - PPHAT_APP_PRIVATE_KEY
   //
-  // Optional Worker secret/var:
-  // - ALLOWED_OWNERS (comma-separated GitHub orgs/users, blank allows any repo)
+  // ALLOWED_OWNERS is a plain var above, not a secret: it is policy, not a
+  // credential, and belongs in review.
 }
