@@ -101,7 +101,10 @@ and neither deploys:
 | `CLOUDFLARE_ACCOUNT_ID` | `preview.yml` only | From the Cloudflare dashboard. |
 
 Without them, `preview.yml` skips and says so in the job summary; `ci.yml` and
-Workers Builds are unaffected. Nothing in GitHub Actions needs them to deploy,
+Workers Builds are unaffected. The preview job declares no GitHub environment:
+an environment keeps the last deployment result on the repository page, where a
+failed run lingers as a red marker long after it stops mattering. The preview
+URL arrives as a comment on the pull request instead. Nothing in GitHub Actions needs them to deploy,
 because Actions does not deploy.
 
 Nothing currently *blocks* a merge whose CI failed — branch protection is
