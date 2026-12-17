@@ -6,6 +6,9 @@
 # Authorization, token minting, and JWT signing — the security-critical core.
 /src/github/            @pphatdev
 
+# Request parsing and payload validation — the trust boundary.
+/src/http.ts            @pphatdev
+
 # Worker configuration and bindings.
 /wrangler.jsonc         @pphatdev
 

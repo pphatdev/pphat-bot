@@ -11,9 +11,12 @@ body:
         - Install the App: https://github.com/apps/pphat/installations/new
         - Review the App and its permissions: https://github.com/apps/pphat
 
-        The App needs **Pull requests: Read and write** on the repository.
-        If the error says `pull_requests=none`, grant that permission and the
-        installation will start working — no new release needed.
+        The App needs **Issues: Read and write** to open issues and comments, and
+        **Pull requests: Read and write** to open pull requests. If the error
+        names a permission as `none` — `issues=none` or `pull_requests=none` —
+        grant it and the installation starts working. No new release is needed.
+
+        **Please don't paste secrets.** Replace any token with `<redacted>`.
   - type: input
     id: repo
     attributes:
@@ -30,8 +33,21 @@ body:
         - APP_NOT_INSTALLED — the App isn't installed on this repository
         - APP_MISSING_PERMISSIONS — installed, but a permission is missing
         - FORBIDDEN — I don't appear to have write access
+        - REPO_NOT_FOUND — the repository isn't visible to my token
+        - OWNER_NOT_ALLOWED — this instance doesn't serve that owner
         - SERVER_NOT_CONFIGURED — the Worker is missing its secrets
         - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: operation
+    attributes:
+      label: What were you trying to do?
+      options:
+        - Open an issue (`POST /api/issues`)
+        - Open a pull request (`POST /api/pulls`)
+        - Comment on an issue or PR (`POST /api/comments`)
+        - Just run the installation check (`GET /api/installation`)
     validations:
       required: true
   - type: dropdown
@@ -60,5 +76,7 @@ body:
       label: What have you already tried?
       options:
         - label: I visited the install link and the App is listed on the repository.
-        - label: "I checked that the App has **Pull requests: Read and write**."
+        - label: "I checked the App's permissions for **Issues** and **Pull requests**."
         - label: I confirmed my own account has push, maintain, or admin access.
+        - label: I removed every token, key, and secret from this report.
+          required: true
