@@ -69,10 +69,15 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
    ```bash
    npx wrangler secret put PPHAT_APP_ID
    npx wrangler secret put PPHAT_APP_PRIVATE_KEY
-   # Optional: restrict to specific owners/orgs
-   # npx wrangler secret put ALLOWED_OWNERS
    pnpm deploy
    ```
+
+   Which owners the service will act for is `ALLOWED_OWNERS` in
+   `wrangler.jsonc`, not a secret and not a dashboard variable. A deploy
+   deletes any variable the config does not declare, so a value set only in
+   the Cloudflare dashboard disappears at the next deploy — and this one
+   failing open means any caller with write access to any repository where the
+   App is installed can use the Worker.
 
 > [!IMPORTANT]
 > Never commit `.dev.vars` or paste your `.pem` private key into `wrangler.jsonc`. Always store `PPHAT_APP_ID` and `PPHAT_APP_PRIVATE_KEY` as Cloudflare Worker secrets (`wrangler secret put`).

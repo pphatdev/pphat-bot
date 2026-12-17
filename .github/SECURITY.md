@@ -58,4 +58,7 @@ and delete the old one — rotating is the only fix.
 
 Set `ALLOWED_OWNERS` if the instance should only ever act on accounts you
 control. Without it, any caller with write access to any repository where the
-App is installed can use your Worker.
+App is installed can use your Worker. It belongs in `wrangler.jsonc`, where a
+reviewer sees it: `wrangler deploy` deletes variables the config does not
+declare, so the same value set only in the Cloudflare dashboard is erased by
+the next deploy, and the service reopens without anyone touching it.
