@@ -8,6 +8,15 @@ export interface Env {
   GITHUB_API_BASE?: string;
 }
 
+export interface CreateIssuePayload {
+  repo: string;
+  title: string;
+  body: string;
+  labels?: string[];
+  assignees?: string[];
+  mention?: string;
+}
+
 export interface CreatePullRequestPayload {
   repo: string;
   title: string;
@@ -19,10 +28,18 @@ export interface CreatePullRequestPayload {
   draft?: boolean;
 }
 
+export interface CreateCommentPayload {
+  repo: string;
+  issueNumber: number;
+  body: string;
+}
+
 export interface ApiErrorBody {
   ok: false;
   error: string;
   message: string;
   appUrl?: string;
   installUrl?: string;
+  permissionsUrl?: string;
+  installationsSettingsUrl?: string;
 }

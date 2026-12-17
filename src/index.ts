@@ -1,13 +1,27 @@
 import type { FetchLike } from './github/client';
-import { checkInstallationStatus, createPullRequestAsBot } from './github/service';
+import {
+  checkInstallationStatus,
+  createCommentAsBot,
+  createIssueAsBot,
+  createPullRequestAsBot,
+} from './github/service';
 import {
   HttpError,
   extractBearerToken,
   jsonResponse,
   readJsonBody,
+  validateCommentPayload,
+  validateIssuePayload,
   validatePullRequestPayload,
 } from './http';
 import type { ApiErrorBody, Env } from './types';
+
+function assertMethod(request: Request, expected: 'GET' | 'POST'): Response | null {
+  if (request.method !== expected) {
+    return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED', message: `Use ${expected}.` }, 405);
+  }
+  return null;
+}
 
 export async function handleRequest(
   request: Request,
@@ -19,22 +33,26 @@ export async function handleRequest(
 
   try {
     if (pathname === '/') {
-      if (request.method !== 'GET') {
-        return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET.' }, 405);
-      }
+      const wrongMethod = assertMethod(request, 'GET');
+      if (wrongMethod) return wrongMethod;
       return jsonResponse({
         ok: true,
         service: 'pphat-bot',
         appUrl: env.APP_PAGE_URL || 'https://github.com/apps/pphat',
         installUrl: env.APP_INSTALL_URL || 'https://github.com/apps/pphat/installations/new',
-        endpoints: ['GET /health', 'GET /api/installation?repo=owner/repo', 'POST /api/pulls'],
+        endpoints: [
+          'GET /health',
+          'GET /api/installation?repo=owner/repo',
+          'POST /api/issues',
+          'POST /api/pulls',
+          'POST /api/comments',
+        ],
       });
     }
 
     if (pathname === '/health') {
-      if (request.method !== 'GET') {
-        return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET.' }, 405);
-      }
+      const wrongMethod = assertMethod(request, 'GET');
+      if (wrongMethod) return wrongMethod;
       return jsonResponse({
         ok: true,
         configured: Boolean(env.PPHAT_APP_ID?.trim() && env.PPHAT_APP_PRIVATE_KEY?.trim()),
@@ -42,9 +60,8 @@ export async function handleRequest(
     }
 
     if (pathname === '/api/installation') {
-      if (request.method !== 'GET') {
-        return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED', message: 'Use GET.' }, 405);
-      }
+      const wrongMethod = assertMethod(request, 'GET');
+      if (wrongMethod) return wrongMethod;
       const token = extractBearerToken(request);
       const repo = url.searchParams.get('repo') || '';
       if (!repo) {
@@ -54,15 +71,34 @@ export async function handleRequest(
       return jsonResponse(result);
     }
 
+    if (pathname === '/api/issues') {
+      const wrongMethod = assertMethod(request, 'POST');
+      if (wrongMethod) return wrongMethod;
+      const token = extractBearerToken(request);
+      const rawBody = await readJsonBody(request);
+      const payload = validateIssuePayload(rawBody);
+      const result = await createIssueAsBot(token, payload, env, fetchImpl);
+      return jsonResponse(result, 201);
+    }
+
     if (pathname === '/api/pulls') {
-      if (request.method !== 'POST') {
-        return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED', message: 'Use POST.' }, 405);
-      }
+      const wrongMethod = assertMethod(request, 'POST');
+      if (wrongMethod) return wrongMethod;
       const token = extractBearerToken(request);
       const rawBody = await readJsonBody(request);
       const payload = validatePullRequestPayload(rawBody);
       const result = await createPullRequestAsBot(token, payload, env, fetchImpl);
       return jsonResponse(result, result.alreadyExists ? 200 : 201);
+    }
+
+    if (pathname === '/api/comments') {
+      const wrongMethod = assertMethod(request, 'POST');
+      if (wrongMethod) return wrongMethod;
+      const token = extractBearerToken(request);
+      const rawBody = await readJsonBody(request);
+      const payload = validateCommentPayload(rawBody);
+      const result = await createCommentAsBot(token, payload, env, fetchImpl);
+      return jsonResponse(result, 201);
     }
 
     return jsonResponse({ ok: false, error: 'NOT_FOUND', message: 'Endpoint not found.' }, 404);

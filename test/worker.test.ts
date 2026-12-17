@@ -304,4 +304,151 @@ describe('pphat-bot Worker routes', () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.error).toBe('OWNER_NOT_ALLOWED');
   });
+
+  it('requires both issues and pull_requests write permissions on /api/installation', async () => {
+    const env = createTestEnv();
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'pphatdev' }),
+      'GET /repos/pphatdev/pphat.me': () =>
+        json({ full_name: 'pphatdev/pphat.me', default_branch: 'master', permissions: { admin: true } }),
+      'GET /repos/pphatdev/pphat.me/installation': () =>
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { issues: 'read', pull_requests: 'write' },
+        }),
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/installation?repo=pphatdev/pphat.me', {
+        headers: { authorization: 'Bearer ghu_pphat' },
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.error).toBe('APP_MISSING_PERMISSIONS');
+    expect(body.permissionsUrl).toBe('https://github.com/settings/apps/pphat/permissions');
+  });
+
+  it('creates an issue as pphat[bot] via POST /api/issues', async () => {
+    const env = createTestEnv();
+    let capturedTokenScope: unknown = null;
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'alice' }),
+      'GET /repos/pphatdev/pphat.me': () =>
+        json({ full_name: 'pphatdev/pphat.me', default_branch: 'master', permissions: { push: true } }),
+      'GET /repos/pphatdev/pphat.me/installation': () =>
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { issues: 'write', pull_requests: 'write' },
+        }),
+      'POST /app/installations/777/access_tokens': (init) => {
+        capturedTokenScope = JSON.parse(String(init?.body || '{}'));
+        return json({ token: 'ghs_issue_token' }, 201);
+      },
+      'POST /repos/pphatdev/pphat.me/issues': () =>
+        json(
+          {
+            number: 99,
+            html_url: 'https://github.com/pphatdev/pphat.me/issues/99',
+            user: { login: 'pphat[bot]' },
+          },
+          201,
+        ),
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/issues', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ghu_alice',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          repo: 'pphatdev/pphat.me',
+          title: 'fix(nav): mobile alignment',
+          body: 'Align nav items on mobile.',
+          labels: ['bug'],
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toEqual({
+      ok: true,
+      repo: 'pphatdev/pphat.me',
+      issueNumber: 99,
+      issueUrl: 'https://github.com/pphatdev/pphat.me/issues/99',
+      author: 'pphat[bot]',
+      requestedBy: 'alice',
+      installedBy: 'pphatdev',
+    });
+    expect(capturedTokenScope).toEqual({
+      repositories: ['pphat.me'],
+      permissions: { issues: 'write' },
+    });
+  });
+
+  it('posts a comment as pphat[bot] via POST /api/comments', async () => {
+    const env = createTestEnv();
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'alice' }),
+      'GET /repos/pphatdev/pphat.me': () =>
+        json({ full_name: 'pphatdev/pphat.me', default_branch: 'master', permissions: { push: true } }),
+      'GET /repos/pphatdev/pphat.me/installation': () =>
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { issues: 'write', pull_requests: 'write' },
+        }),
+      'POST /app/installations/777/access_tokens': () => json({ token: 'ghs_comment_token' }, 201),
+      'POST /repos/pphatdev/pphat.me/issues/99/comments': () =>
+        json(
+          {
+            id: 5001,
+            html_url: 'https://github.com/pphatdev/pphat.me/issues/99#issuecomment-5001',
+            user: { login: 'pphat[bot]' },
+          },
+          201,
+        ),
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/comments', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ghu_alice',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          repo: 'pphatdev/pphat.me',
+          issueNumber: 99,
+          body: 'Implemented in PR #100.',
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toEqual({
+      ok: true,
+      repo: 'pphatdev/pphat.me',
+      issueNumber: 99,
+      commentId: 5001,
+      commentUrl: 'https://github.com/pphatdev/pphat.me/issues/99#issuecomment-5001',
+      author: 'pphat[bot]',
+      requestedBy: 'alice',
+    });
+  });
 });
