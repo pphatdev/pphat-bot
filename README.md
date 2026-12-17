@@ -83,7 +83,7 @@ Three GitHub Actions workflows live in [`.github/workflows/`](.github/workflows)
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Pull requests, pushes to `main` | `pnpm typecheck`, `pnpm test`, `wrangler deploy --dry-run`. No Cloudflare credentials needed. |
-| [`preview.yml`](.github/workflows/preview.yml) | Pull requests from this repository | `wrangler versions upload` publishes a Worker version that serves no production traffic, then posts its preview URL to the pull request. |
+| [`preview.yml`](.github/workflows/preview.yml) | Pull requests from this repository | `wrangler versions upload` publishes a Worker version that serves no production traffic, then posts its preview URL to the pull request. Skips itself, rather than failing, when Cloudflare credentials are absent. |
 | [`deploy.yml`](.github/workflows/deploy.yml) | Pushes to `main`, manual dispatch | Re-runs the checks, `wrangler deploy`, then calls `/health` on both hostnames. |
 
 ### Required repository secrets
