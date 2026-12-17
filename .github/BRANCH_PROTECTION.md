@@ -48,6 +48,10 @@ GitHub signs squash merges itself, so a branch of unsigned commits still merges.
 deploying system, it reports after its own build, and a Cloudflare-side outage
 should not block a merge.
 
+Contributors get the same rules explained from their side, with the commands
+they need, in
+[CONTRIBUTING.md → How `main` is protected](CONTRIBUTING.md#how-main-is-protected).
+
 ## Apply it
 
 ```bash
