@@ -1,0 +1,76 @@
+name: Bug report
+description: Something in pphat-bot isn't working the way you expected.
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this.
+
+        **Please don't paste secrets.** That means your GitHub token, the App's
+        `.pem` private key, installation tokens, or anything from `.dev.vars`.
+        If a log line contains one, replace it with `<redacted>`.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what you saw.
+      placeholder: Opening a PR returned 403 even though I have push access on the repo.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: |
+        The request you made, with secrets removed. A `curl` command is ideal.
+      placeholder: |
+        1. curl -X POST https://<worker>/api/pulls \
+             -H "Authorization: Bearer <redacted>" \
+             -d '{"repo":"owner/repo","title":"...","head":"my-branch","base":"main"}'
+        2. Response: 403 ...
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: endpoint
+    attributes:
+      label: Which endpoint?
+      placeholder: POST /api/pulls
+  - type: input
+    id: error-code
+    attributes:
+      label: Error code returned
+      description: The `error` field from the JSON response, if there was one.
+      placeholder: APP_MISSING_PERMISSIONS
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did this happen?
+      options:
+        - Deployed Worker
+        - Local `pnpm dev`
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: response
+    attributes:
+      label: Response body
+      description: Paste the JSON response, with any token replaced by `<redacted>`.
+      render: json
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you file
+      options:
+        - label: I removed every token, key, and secret from this report.
+          required: true
+        - label: I checked that the `pphat` App is installed on the repository.

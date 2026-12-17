@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Install or configure the pphat App
+    url: https://github.com/apps/pphat/installations/new
+    about: 'Not a bug — install the App or grant it "Pull requests: Read and write" here.'
+  - name: Report a security problem
+    url: https://github.com/pphatdev/pphat-bot/security/advisories/new
+    about: Found a way to leak a token or bypass an access check? Report it privately, not as a public issue.
+  - name: Ask a question
+    url: https://github.com/pphatdev/pphat-bot/discussions
+    about: Not sure whether it's a bug? Ask here first.
