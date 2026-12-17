@@ -11,8 +11,9 @@ A developer utility. It creates issues, pull requests, and comments on GitHub
 as `pphat[bot]`, so that scripts, CI jobs, and coding agents can act on a
 repository without being handed the GitHub App's private key.
 
-It is not a hosted product sold to you. The source is public so that it can be
-audited and self-hosted; each operator deploys and runs their own instance.
+It is not a hosted product sold to you. The source is public under the
+[MIT licence](LICENSE) so that it can be audited and self-hosted; each operator
+deploys and runs their own instance.
 
 ## Who may use it
 

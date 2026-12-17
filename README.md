@@ -181,6 +181,7 @@ code, which means they go stale when a response shape or an error code changes
 
 ## Policies
 
+- [MIT licence](LICENSE) — use, modify, and self-host freely, with no warranty
 - [Privacy policy](PRIVACY.md) — what the service receives, and why it stores
   none of it
 - [Terms of service](TERMS.md) — intended use, limitations, and no warranty
