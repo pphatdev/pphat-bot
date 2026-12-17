@@ -115,3 +115,9 @@ Two things follow from how Workers versions work, and both matter here:
 For that reason `preview.yml` never runs for a pull request from a fork; it
 checks that the head repository is this one before uploading anything. Review
 fork contributions from the diff and a local `pnpm dev`.
+
+> [!NOTE]
+> Cloudflare **Workers Builds** is also connected to this repository and its
+> check currently fails on every pull request
+> ([#15](https://github.com/pphatdev/pphat-bot/issues/15)). Pull request
+> previews come from `preview.yml` until that is fixed or disconnected.
