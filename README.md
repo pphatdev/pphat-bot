@@ -1,4 +1,10 @@
-# pphat-bot
+<p align="center">
+  <a href="https://github.com/apps/pphat">
+    <img src="https://avatars.githubusercontent.com/in/6179337?s=160&v=4" width="96" height="96" alt="pphat[bot] avatar">
+  </a>
+</p>
+
+<h1 align="center">pphat-bot</h1>
 
 Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHub App. Allows authorized repository contributors to create issues, open pull requests, and post comments as `pphat[bot]` without sharing the App's `.pem` private key.
 
