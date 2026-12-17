@@ -1,6 +1,7 @@
 {
   "name": "pphat-bot",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Cloudflare Worker service for the pphat GitHub App bot (https://github.com/apps/pphat) to open pull requests on behalf of authorized repository contributors.",
   "packageManager": "pnpm@10.11.1",
