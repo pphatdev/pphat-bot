@@ -182,6 +182,87 @@ describe('pphat-bot Worker routes', () => {
     expect(capturedPrBody).toBe('@pphatdev\n\nFixed mobile navbar z-index.\n\nCloses #55');
   });
 
+  it('opens the PR against the repository default branch when base is omitted', async () => {
+    const env = createTestEnv();
+    let capturedPr: Record<string, unknown> = {};
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'alice' }),
+      'GET /repos/pphatdev/pphat.me': () =>
+        // A repository whose default branch is neither "master" nor the caller's guess.
+        json({ full_name: 'pphatdev/pphat.me', default_branch: 'trunk', permissions: { push: true } }),
+      'GET /repos/pphatdev/pphat.me/installation': () =>
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { pull_requests: 'write', metadata: 'read' },
+        }),
+      'POST /app/installations/777/access_tokens': () => json({ token: 'ghs_install_token' }, 201),
+      'POST /repos/pphatdev/pphat.me/pulls': (init) => {
+        capturedPr = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        return json(
+          { number: 7, html_url: 'https://github.com/pphatdev/pphat.me/pull/7', user: { login: 'pphat[bot]' } },
+          201,
+        );
+      },
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/pulls', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ghu_alice', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          repo: 'pphatdev/pphat.me',
+          title: 'feat: no base given',
+          body: 'Body',
+          head: 'feat/branch',
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(201);
+    expect(capturedPr.base).toBe('trunk');
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.base).toBe('trunk');
+  });
+
+  it('rejects a head that equals the resolved default branch', async () => {
+    const env = createTestEnv();
+
+    const fetchMock = mockGitHubFetch({
+      'GET /user': () => json({ login: 'alice' }),
+      'GET /repos/pphatdev/pphat.me': () =>
+        json({ full_name: 'pphatdev/pphat.me', default_branch: 'main', permissions: { push: true } }),
+      'GET /repos/pphatdev/pphat.me/installation': () =>
+        json({
+          id: 777,
+          account: { login: 'pphatdev', type: 'User' },
+          permissions: { pull_requests: 'write', metadata: 'read' },
+        }),
+    });
+
+    const res = await handleRequest(
+      new Request('https://bot.pphat.me/api/pulls', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ghu_alice', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          repo: 'pphatdev/pphat.me',
+          title: 'feat: same branch',
+          body: 'Body',
+          head: 'main',
+        }),
+      }),
+      env,
+      fetchMock,
+    );
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.error).toBe('INVALID_PAYLOAD');
+  });
+
   it('requests contents: read for pull requests so private repo refs resolve', async () => {
     const env = createTestEnv();
     let capturedTokenScope: unknown = null;

@@ -39,12 +39,16 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
   "title": "fix(nav): resolve overlap",
   "body": "Summary of recent implementation.",
   "head": "fix/mobile-nav",
-  "base": "master",
+  "base": "main",
   "issue": 42,
   "mention": "@pphatdev",
   "draft": false
 }
 ```
+
+`base` is optional — when omitted, the pull request targets the repository's own
+default branch, read from GitHub at call time. Nothing is guessed: a repository
+whose default is `trunk` gets `trunk`.
 
 `mention` is optional — when omitted, `pphat-bot` automatically mentions the GitHub account that installed the app on that repository (`installation.account.login`).
 

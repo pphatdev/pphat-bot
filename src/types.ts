@@ -22,7 +22,8 @@ export interface CreatePullRequestPayload {
   title: string;
   body: string;
   head: string;
-  base: string;
+  /** Omitted means the repository's own default branch, resolved at call time. */
+  base?: string;
   issue?: number;
   mention?: string;
   draft?: boolean;
