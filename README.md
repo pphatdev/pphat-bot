@@ -64,7 +64,8 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
    cp .dev.vars.example .dev.vars
    pnpm dev
    ```
-4. Deploy to Cloudflare Workers and upload secrets:
+4. Upload secrets, and deploy by hand if you need to (merging to `main` is
+   the normal path — Workers Builds deploys it for you):
    ```bash
    npx wrangler secret put PPHAT_APP_ID
    npx wrangler secret put PPHAT_APP_PRIVATE_KEY
@@ -78,20 +79,30 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
 
 ## Continuous Integration & Preview Builds
 
-Three GitHub Actions workflows live in [`.github/workflows/`](.github/workflows):
+**Production deploys come from Cloudflare Workers Builds, not from GitHub
+Actions.** Workers Builds is connected to this repository: it builds and
+deploys every push to `main`, and runs `wrangler preview` on every other
+branch. Don't add a deploy workflow here — two systems deploying one branch
+race each other, and a rollback in one is invisible to the other.
+
+Two GitHub Actions workflows live in [`.github/workflows/`](.github/workflows),
+and neither deploys:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Pull requests, pushes to `main` | `pnpm typecheck`, `pnpm test`, `wrangler deploy --dry-run`. No Cloudflare credentials needed. |
 | [`preview.yml`](.github/workflows/preview.yml) | Pull requests from this repository | `wrangler versions upload` publishes a Worker version that serves no production traffic, then posts its preview URL to the pull request. Skips itself, rather than failing, when Cloudflare credentials are absent. |
-| [`deploy.yml`](.github/workflows/deploy.yml) | Pushes to `main`, manual dispatch | Re-runs the checks, `wrangler deploy`, then calls `/health` on both hostnames. |
 
-### Required repository secrets
+### Optional repository secrets
 
 | Secret | Used by | Notes |
 |---|---|---|
-| `CLOUDFLARE_API_TOKEN` | Preview, Deploy | Scope it to **Workers Scripts: Edit** on this account only. |
-| `CLOUDFLARE_ACCOUNT_ID` | Preview, Deploy | From the Cloudflare dashboard. |
+| `CLOUDFLARE_API_TOKEN` | `preview.yml` only | Scope it to **Workers Scripts: Edit** on this account only. |
+| `CLOUDFLARE_ACCOUNT_ID` | `preview.yml` only | From the Cloudflare dashboard. |
+
+Without them, `preview.yml` skips and says so in the job summary; `ci.yml` and
+Workers Builds are unaffected. Nothing in GitHub Actions needs them to deploy,
+because Actions does not deploy.
 
 `PPHAT_APP_ID` and `PPHAT_APP_PRIVATE_KEY` are **not** set by CI. They are Worker
 secrets, uploaded once with `wrangler secret put`, and they survive a deploy.
