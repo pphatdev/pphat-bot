@@ -7,3 +7,9 @@ node_modules
 dist
 coverage
 *.tsbuildinfo
+
+# Local GitHub App private keys / certificates
+*.pem
+*.key
+*.p12
+*.pfx
