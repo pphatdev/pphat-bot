@@ -111,10 +111,9 @@ Most of this costs you nothing. Concretely:
 | Merge button greyed out, threads open | An unanswered review comment. | Reply to each, then resolve. |
 | `commit ... is not signed` | Signing isn't set up on this machine. | [Set it up](#signing-your-commits), then `git rebase --force-rebase origin/main` to re-sign the branch. |
 
-Forks are welcome and work normally, with one difference: the preview build does
-not run for them. A preview version runs with the live Worker's secrets, so it
-is built only for branches in this repository. Everything else — CI, review,
-merge — is identical.
+Forks are welcome and work exactly like branches here: the same CI runs, the
+same review, the same merge. Nothing in this repository's automation treats a
+fork differently.
 
 ## Before you open a pull request
 

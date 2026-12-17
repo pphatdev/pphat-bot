@@ -77,7 +77,7 @@ Cloudflare Worker service for the [`pphat`](https://github.com/apps/pphat) GitHu
 > [!IMPORTANT]
 > Never commit `.dev.vars` or paste your `.pem` private key into `wrangler.jsonc`. Always store `PPHAT_APP_ID` and `PPHAT_APP_PRIVATE_KEY` as Cloudflare Worker secrets (`wrangler secret put`).
 
-## Continuous Integration & Preview Builds
+## Continuous Integration, Previews & Deploys
 
 **Production deploys come from Cloudflare Workers Builds, not from GitHub
 Actions.** Workers Builds is connected to this repository: it builds and
@@ -85,27 +85,15 @@ deploys every push to `main`, and runs `wrangler preview` on every other
 branch. Don't add a deploy workflow here — two systems deploying one branch
 race each other, and a rollback in one is invisible to the other.
 
-Two GitHub Actions workflows live in [`.github/workflows/`](.github/workflows),
-and neither deploys:
+GitHub Actions runs one workflow, and it does not deploy:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Pull requests, pushes to `main` | `pnpm typecheck`, `pnpm test`, `wrangler deploy --dry-run`. No Cloudflare credentials needed. |
-| [`preview.yml`](.github/workflows/preview.yml) | Pull requests from this repository | `wrangler versions upload` publishes a Worker version that serves no production traffic, then posts its preview URL to the pull request. Skips itself, rather than failing, when Cloudflare credentials are absent. |
 
-### Optional repository secrets
-
-| Secret | Used by | Notes |
-|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | `preview.yml` only | Scope it to **Workers Scripts: Edit** on this account only. |
-| `CLOUDFLARE_ACCOUNT_ID` | `preview.yml` only | From the Cloudflare dashboard. |
-
-Without them, `preview.yml` skips and says so in the job summary; `ci.yml` and
-Workers Builds are unaffected. The preview job declares no GitHub environment:
-an environment keeps the last deployment result on the repository page, where a
-failed run lingers as a red marker long after it stops mattering. The preview
-URL arrives as a comment on the pull request instead. Nothing in GitHub Actions needs them to deploy,
-because Actions does not deploy.
+No repository secrets are required. Cloudflare owns previews and deploys, and
+authenticates through its own connection to this repository, so no Cloudflare
+credentials are stored in GitHub at all.
 
 `main` is protected: no direct pushes, a passing `Typecheck, test, dry-run`
 required before merge, and every commit signed. The full rule and the commands
@@ -115,30 +103,10 @@ that reapply it are in
 `PPHAT_APP_ID` and `PPHAT_APP_PRIVATE_KEY` are **not** set by CI. They are Worker
 secrets, uploaded once with `wrangler secret put`, and they survive a deploy.
 
-### What a preview build is, and isn't
-
-`wrangler versions upload` uploads a new version and leaves the deployed version
-serving traffic. The new version is reachable only at its own preview URL
-(`preview_urls` is enabled in `wrangler.jsonc`), so a reviewer can exercise a
-change before it merges — and `main` is unaffected if the preview is broken.
-
-Two things follow from how Workers versions work, and both matter here:
-
-- **A preview version inherits the live Worker's secrets.** It signs with the
-  real App private key and mints real installation tokens. Anything it does on
-  GitHub actually happens.
-- **A preview URL is public.** It still refuses every caller without a GitHub
-  token that has write access to the target repository, so the authorization
-  model is the protection — not the obscurity of the URL.
-
-For that reason `preview.yml` never runs for a pull request from a fork; it
-checks that the head repository is this one before uploading anything. Review
-fork contributions from the diff and a local `pnpm dev`.
-
 ### Workers Builds and the `previews` block
 
-Cloudflare **Workers Builds** is also connected to this repository and runs
-`npx wrangler preview` on every branch. That command requires a `previews` block
+Cloudflare **Workers Builds** runs `npx wrangler preview` on every branch other
+than `main`, which is how a change gets a URL to try before it merges. That command requires a `previews` block
 in `wrangler.jsonc`; without one it fails before uploading anything, which is
 why its check was red on every pull request
 ([#15](https://github.com/pphatdev/pphat-bot/issues/15)).
@@ -152,6 +120,5 @@ is repeated there. Two differences from production are deliberate:
   A Preview does not see `PPHAT_APP_ID` or `PPHAT_APP_PRIVATE_KEY` until you set
   them there, and `/health` reports `configured: false` until you do.
 
-That makes a Workers Builds Preview the more isolated of the two mechanisms. The
-Actions preview above is kept because it works today and comments the URL on the
-pull request; the overlap is a deliberate choice, not an oversight.
+A Preview is therefore well isolated: it cannot act as the App until you give it
+its own credentials, and a broken Preview cannot affect what `main` serves.
