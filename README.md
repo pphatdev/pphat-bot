@@ -116,7 +116,8 @@ in the listing's **Recent Deliveries**, those two have drifted apart.
    ```
 
    Which owners the service will act for is `ALLOWED_OWNERS` in
-   `wrangler.jsonc`, not a secret and not a dashboard variable. A deploy
+   `wrangler.jsonc`, not a secret and not a dashboard variable. Production
+   currently serves `pphatdev` and the `pphatlabs` organization. A deploy
    deletes any variable the config does not declare, so a value set only in
    the Cloudflare dashboard disappears at the next deploy — and this one
    failing open means any caller with write access to any repository where the
@@ -163,8 +164,9 @@ why its check was red on every pull request
 Nothing in `previews` is inherited from the top-level config, so every variable
 is repeated there. Two differences from production are deliberate:
 
-- `ALLOWED_OWNERS` is pinned to `pphatdev`, so a Preview can only ever act on
-  this account's repositories no matter what a caller asks for.
+- `ALLOWED_OWNERS` is pinned to `pphatdev` alone (production also allows
+  `pphatlabs`), so a Preview can only ever act on this account's repositories
+  no matter what a caller asks for.
 - Previews keep **their own secrets**, managed with `wrangler preview secret`.
   A Preview does not see `PPHAT_APP_ID` or `PPHAT_APP_PRIVATE_KEY` until you set
   them there, and `/health` reports `configured: false` until you do.
